@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newInvoice, normalizeInvoice } from '../src/lib/invoice.mjs';
-import { BUSINESS_TAB, BUSINESS_HEADER, businessEntry, stockEntry, saleEntry, applyBusinessEntry, inventoryBalances, monthlyProfit, parseBusinessRows, validateBusinessBook } from '../src/lib/business.mjs';
+import { BUSINESS_TAB, BUSINESS_HEADER, businessEntry, expenseEntry, stockEntry, saleEntry, applyBusinessEntry, inventoryBalances, monthlyProfit, parseBusinessRows, validateBusinessBook } from '../src/lib/business.mjs';
 import { loadBusinessBook, saveBusinessBook, commitDeviceEntry, clearBusinessBooks } from '../src/lib/business-storage.mjs';
 import { TABLES, WORKBOOK_VERSION, parseWorkbook, planBusinessSave, planSave, InvoiceSheets } from '../src/lib/invoice-sheets.mjs';
 
@@ -106,6 +106,25 @@ test('products without tracking have optional unit cost, no stock, and missing-c
   records = add(records, businessEntry('catalog', { ...p.data, unitCostCents: 9000 }, p));
   const updated = confirm(records, invoice([line(p, 2), line(unknown)]), sale.id);
   assert.equal(updated.data.lines[0].costCents, 2500);
+});
+
+test('cost editors retain their reviewed revision and require explicit restoration after removal', () => {
+  const original = expenseEntry([], expense().data);
+  let records = add([], original);
+  const edited = expenseEntry(records, { ...original.data, amountCents: 5500 }, original);
+  records = add(records, edited);
+  assert.throws(() => expenseEntry(records, { ...original.data, amountCents: 9900 }, original), /changed.*Close.*reopen/);
+  const removed = businessEntry('expense', { ...edited.data, active: false }, edited);
+  records = add(records, removed);
+  assert.throws(() => expenseEntry(records, edited.data, edited), /removed.*restore/);
+  assert.equal(monthlyProfit(records, '2026-10').jobCosts, 0);
+  const restored = businessEntry('expense', { ...removed.data, active: true }, removed);
+  records = add(records, restored);
+  const revised = expenseEntry(records, { ...restored.data, amountCents: 4000 }, restored);
+  records = add(records, revised);
+  assert.equal(records.length, 1);
+  assert.equal(revised.id, original.id);
+  assert.equal(monthlyProfit(records, '2026-10').jobCosts, 4000);
 });
 
 test('P&L follows earned dates and incurred cost dates independently, with editable expenses', () => {

@@ -39,7 +39,7 @@ The run used 2026-10-25 for earned/incurred dates. September showed zero totals.
 
 `tests/sheets-workflow.test.mjs` runs the real `InvoiceSheets` request, create, load, save, confirmation and parser methods against a Google-shaped HTTP fixture. It covers the scenario through payment, quantity edit and reversal, with exact expected amounts; adding a five-column ledger to an old workbook; lost-response retry without duplicate stock; invoice conflict preventing partial confirmation; and unsuitable sharing blocking writes.
 
-All **33 automated checks pass**, including the later [Sheet switching and reconnect acceptance](google-sheets-switching-test.md). Transport fault, conflict, legacy-schema and sharing cases use a **simulated HTTP transport**; the separate live runs verify normal Google authorization and Sheet round trips. Artificial network failures were not injected into the live workbooks.
+All **35 automated checks pass**, including the later [Sheet switching and reconnect acceptance](google-sheets-switching-test.md) and [job cost editing/removal acceptance](google-sheets-job-cost-test.md). Transport fault, conflict, legacy-schema and sharing cases use a **simulated HTTP transport**; the separate live runs verify normal Google authorization and Sheet round trips. Artificial network failures were not injected into the live workbooks.
 
 ## Design and interaction checks completed
 

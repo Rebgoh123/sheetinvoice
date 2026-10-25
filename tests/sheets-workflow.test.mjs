@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InvoiceSheets } from '../src/lib/invoice-sheets.mjs';
-import { BUSINESS_TAB, businessEntry, stockEntry, saleEntry, inventoryBalances, monthlyProfit } from '../src/lib/business.mjs';
+import { BUSINESS_TAB, businessEntry, expenseEntry, stockEntry, saleEntry, inventoryBalances, monthlyProfit } from '../src/lib/business.mjs';
 import { newInvoice, singaporeDate } from '../src/lib/invoice.mjs';
 import { loadBusinessBook, saveBusinessBook } from '../src/lib/business-storage.mjs';
 
@@ -201,4 +201,73 @@ test('switching and reconnecting keeps catalogue, stock, job costs and P&L scope
   assert.equal(monthlyProfit(loadBusinessBook(`qa-account:${wb.id}`, storage), month).operatingProfit, 11500);
   assert.deepEqual(loadBusinessBook('qa-account:another-workbook', storage), []);
   assert.deepEqual(loadBusinessBook(`another-account:${wb.id}`, storage), []);
+});
+
+test('editing, removing and restoring a linked job cost updates monthly P&L without touching stock or another Sheet', async () => {
+  const a = googleFixture('qa-cost-edit-A'), b = googleFixture('qa-cost-edit-B');
+  const wa = await a.client().create('Cost QA A', { name: 'QA Services' });
+  const wb = await b.client().create('Cost QA B', { name: 'QA B Services' });
+  const fetcher = (url, options) => (new URL(url).pathname.includes(wb.id) ? b : a).fetcher(url, options);
+  const connect = () => new InvoiceSheets({ token: 'qa-only-token', expiresAt: Date.now() + 60000, fetcher });
+  let client = connect();
+  const labourId = crypto.randomUUID();
+  async function seed(id, isB) {
+    let book = await client.load(id);
+    const service = catalogue({ name: isB ? 'QA B inspection' : 'QA servicing', priceCents: isB ? 12000 : 8500 });
+    const product = catalogue({ name: isB ? 'QA B valve' : 'QA filter', kind: 'product', unit: 'unit', priceCents: isB ? 4000 : 3000, trackStock: true });
+    const kit = catalogue({ name: 'QA kit', kind: 'product', priceCents: 2000, unitCostCents: 800 });
+    for (const entry of [service, product, ...(!isB ? [kit] : [])]) book = (await client.saveBusiness(id, entry)).workbook;
+    book = (await client.saveBusiness(id, stockEntry(book.businessRecords, { itemId: product.id, date, quantity: isB ? 5 : 10, unitCostCents: isB ? 1500 : 1200, reason: 'QA receipt' }))).workbook;
+    const jobId = crypto.randomUUID(), invoice = { ...draft([line(service, isB ? 1 : 2, isB ? '120' : '85'), line(product, isB ? 1 : 2, isB ? '40' : '30'), ...(!isB ? [line(kit, 1, '20')] : [])]), number: isB ? 'QA-B-001' : 'QA-001' };
+    // The same cost ID in both Sheets must still identify separate costs.
+    const labour = businessEntry('expense', { ...cost().data, description: isB ? 'QA B labour' : 'QA labour', invoiceId: jobId, jobLabel: invoice.number, amountCents: isB ? 2500 : 4000 }, null, labourId);
+    const operating = cost({ description: 'QA software', group: 'operating', amountCents: isB ? 500 : 1800 });
+    for (const entry of [labour, operating]) book = (await client.saveBusiness(id, entry)).workbook;
+    book = (await client.saveBusiness(id, saleEntry(book.businessRecords, { id: jobId, invoice, date }), { id: jobId, revision: crypto.randomUUID(), baseRevision: null, invoice })).workbook;
+    return { book, product, labour };
+  }
+  const baselineA = await seed(wa.id, false), baselineB = await seed(wb.id, true);
+  let book = baselineA.book, labour = baselineA.labour;
+  const unchangedA = book.businessRecords.filter(r => r.id !== labourId);
+  const previousDate = new Date(`${date}T12:00:00Z`); previousDate.setUTCDate(0);
+  const previousMonthDate = previousDate.toISOString().slice(0, 10), previousMonth = previousMonthDate.slice(0, 7);
+  async function check(jobCosts, profit, active = true) {
+    book = await client.load(wa.id);
+    const report = monthlyProfit(book.businessRecords, month);
+    assert.deepEqual([report.revenue, report.itemCosts, report.jobCosts, report.operatingExpenses, report.operatingProfit], [25000, 3200, jobCosts, 1800, profit]);
+    assert.deepEqual(inventoryBalances(book.businessRecords).get(baselineA.product.id), { quantity: 8, costCents: 9600 });
+    assert.deepEqual(book.businessRecords.filter(r => r.id !== labourId), unchangedA);
+    assert.deepEqual(book.tables, baselineA.book.tables, 'expense revisions never change customer invoices or settings');
+    assert.equal(book.businessRecords.filter(r => r.id === labourId).length, 1);
+    assert.equal(book.businessRecords.find(r => r.id === labourId).data.active, active);
+    const other = await client.load(wb.id);
+    assert.deepEqual(other.businessRecords, baselineB.book.businessRecords);
+    assert.deepEqual(other.tables, baselineB.book.tables);
+    assert.deepEqual(inventoryBalances(other.businessRecords).get(baselineB.product.id), { quantity: 4, costCents: 6000 });
+    assert.equal(monthlyProfit(other.businessRecords, month).operatingProfit, 11500);
+  }
+  async function revise(changes) {
+    const entry = changes.active === undefined
+      ? expenseEntry(book.businessRecords, { ...labour.data, ...changes }, labour)
+      : businessEntry('expense', { ...labour.data, ...changes }, labour);
+    book = (await client.saveBusiness(wa.id, entry)).workbook;
+    labour = book.businessRecords.find(r => r.id === labourId);
+    assert.equal(labour.data.invoiceId, baselineA.labour.data.invoiceId);
+    return entry;
+  }
+  await check(4000, 16000);
+  assert.throws(() => businessEntry('expense', { ...labour.data, amountCents: 0 }, labour), /Invalid expense/);
+  await revise({ amountCents: 5500 }); await check(5500, 14500);
+  await assert.rejects(() => client.saveBusiness(wa.id, businessEntry('expense', { ...baselineA.labour.data, amountCents: 9900 }, baselineA.labour)), /changed/);
+  await check(5500, 14500);
+  await revise({ date: previousMonthDate }); await check(0, 20000);
+  assert.equal(monthlyProfit(book.businessRecords, previousMonth).operatingProfit, -5500);
+  await revise({ date }); await check(5500, 14500);
+  const removed = await revise({ active: false }); await check(0, 20000, false);
+  client.disconnect(); client = connect(); await check(0, 20000, false);
+  const batchesBeforeRetry = a.batches.length;
+  await client.saveBusiness(wa.id, removed);
+  assert.equal(a.batches.length, batchesBeforeRetry, 'retrying removal does not add another revision');
+  await revise({ active: true }); await check(5500, 14500);
+  await revise({ amountCents: 4000 }); await check(4000, 16000);
 });

@@ -4,6 +4,14 @@ Review: 2026-10-24–25. Branch: `codex/services-inventory-pnl`.
 
 final result: passed
 
+## Job cost editing and removal follow-up — 2026-10-25
+
+The existing private QA job's labour cost was edited from S$40 to S$55, moved between reporting months, removed, reloaded and restored. [Detailed acceptance notes](docs/google-sheets-job-cost-test.md) record the financial checkpoints and separation checks. Stock and every other Sheet A business record stayed unchanged; the complete Sheet B ledger matched its baseline at every checkpoint.
+
+A P2 interaction issue was reproduced: removing the cost while its editor was open left a writable form that could restore the removed entry through Save. Successful removal now closes and resets that editor. Cost editing retains the revision originally opened, rejects a stale edit, and requires explicit restoration of removed costs. The post-fix live removal showed no editor or Save action, with the removed entry available through Show removed / Restore cost. Existing styles and layout remain the reference.
+
+Evidence under `google-workflow/`: `cost-edited-pnl.png` shows S$145 profit after the S$55 edit; `cost-removed-pnl.png` shows S$200 after removal; `cost-removed-stale-editor.png` records the initial finding; `cost-removed-editor-fixed.png` shows the corrected state. Domain and HTTP tests cover the editor guards and financial lifecycle, including immutable stock, invoices and the second workbook. All 35 automated checks and the production build pass. Main remains unmerged.
+
 ## Sheet switching and reconnect follow-up — 2026-10-25
 
 Two private QA Sheets were tested through the shared top connector, with different item lists, job costs, stock and P&L. [Detailed acceptance notes](docs/google-sheets-switching-test.md) record the live cases and amounts. Production workbooks were not selected. Main remains unmerged.

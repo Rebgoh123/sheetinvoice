@@ -1,5 +1,5 @@
 import { formatMoney, priceInCents, singaporeDate } from './invoice.mjs';
-import { businessEntry, saleEntry, stockEntry, inventoryBalances, monthlyProfit, validateBusinessBook } from './business.mjs';
+import { businessEntry, expenseEntry, saleEntry, stockEntry, inventoryBalances, monthlyProfit, validateBusinessBook } from './business.mjs';
 import { loadBusinessBook, saveBusinessBook, commitDeviceEntry } from './business-storage.mjs';
 
 const $ = id => document.getElementById(id);
@@ -9,7 +9,7 @@ const option = (value, label) => new Option(label, value);
 
 export function createBusinessController(options) {
   let records = [], scope = '', source = null, fatal = '', cacheFailed = false, busy = false;
-  let catalogId = null, costId = null, pendingStock = null, pending = null, report = null, jobDraftId = null, lastInvoiceDate = null;
+  let catalogId = null, costId = null, costOriginal = null, pendingStock = null, pending = null, report = null, jobDraftId = null, lastInvoiceDate = null;
   const context = () => options.getConnection();
   const externallyBusy = () => !!context().busy;
   const scopeFor = c => c.workbook || c.workbookId ? `${c.accountId || 'account'}:${c.workbook?.id || c.workbookId}` : 'local';
@@ -175,12 +175,15 @@ export function createBusinessController(options) {
     $('cost-job').value = value;
   }
   function openCost(entry = null, job = null) {
-    costId = entry?.id || crypto.randomUUID(); $('cost-form').reset(); $('cost-form').hidden = false;
+    costId = entry?.id || crypto.randomUUID(); costOriginal = entry; $('cost-form').reset(); $('cost-form').hidden = false;
     $('cost-form-heading').textContent = entry ? 'Edit cost' : 'New cost';
     const d = entry?.data || { description: '', date: singaporeDate(), amountCents: null, group: job ? 'job' : 'operating', category: job ? 'Labour' : 'Other', supplier: '', invoiceId: job?.id || null };
     for (const [id, value] of Object.entries({ 'cost-description': d.description, 'cost-date': d.date, 'cost-amount': moneyInput(d.amountCents), 'cost-group': d.group, 'cost-category': d.category, 'cost-supplier': d.supplier })) $(id).value = value;
     renderJobOptions(); $('cost-job').value = d.invoiceId || ''; $('cost-job-field').hidden = d.group !== 'job';
     options.showView('costs'); $('cost-description').focus(); updateDisabled();
+  }
+  function closeCost() {
+    $('cost-form').reset(); $('cost-form').hidden = true; costId = null; costOriginal = null;
   }
   function renderCosts() {
     const showRemoved = $('cost-show-removed').checked;
@@ -190,7 +193,7 @@ export function createBusinessController(options) {
       const d = entry.data;
       const linkedJob = records.find(r => r.id === d.invoiceId && r.type === 'sale');
       const jobLabel = linkedJob ? `${linkedJob.data.number} · ${linkedJob.data.customer}${linkedJob.data.active ? '' : ' · Reversed job'}` : d.jobLabel;
-      const actions = d.active ? [['Edit', () => openCost(entry)], ['Remove', () => run(async () => { await commit(businessEntry('expense', { ...d, active: false }, entry)); feedback(`Cost removed from P&L. Its revision remains in ${location()}. Use Show removed to restore it.`); })]]
+      const actions = d.active ? [['Edit', () => openCost(entry)], ['Remove', () => run(async () => { await commit(businessEntry('expense', { ...d, active: false }, entry)); if (costId === entry.id) closeCost(); feedback(`Cost removed from P&L. Its revision remains in ${location()}. Use Show removed to restore it.`); })]]
         : [['Restore cost', () => run(async () => { await commit(businessEntry('expense', { ...d, active: true }, entry)); feedback(`Cost restored on ${location()}.`); })]];
       $('cost-list').append(row(d.description, [d.date, d.category, d.group === 'job' ? 'Job cost' : 'Operating expense', jobLabel, d.supplier, d.active ? '' : 'Removed'].filter(Boolean).join(' · '), formatMoney(d.amountCents), actions));
     }
@@ -301,15 +304,15 @@ export function createBusinessController(options) {
     $('stock-quantity').value = ''; $('stock-reason').value = ''; feedback(`Stock movement saved to ${location()}.`);
   }); });
   $('cost-add').addEventListener('click', () => openCost());
-  $('cost-cancel').addEventListener('click', () => { $('cost-form').hidden = true; });
+  $('cost-cancel').addEventListener('click', closeCost);
   $('cost-group').addEventListener('change', () => { $('cost-job-field').hidden = $('cost-group').value !== 'job'; });
   $('cost-show-removed').addEventListener('change', () => { renderCosts(); updateDisabled(); });
   $('cost-form').addEventListener('submit', event => { event.preventDefault(); run(async () => {
     const group = $('cost-group').value, job = group === 'job' ? $('cost-job').value : '';
     if ($('cost-date').value > singaporeDate()) throw new Error('Use the date the cost was incurred, on or before today.');
-    const entry = businessEntry('expense', { date: $('cost-date').value, description: $('cost-description').value.trim(), amountCents: priceInCents($('cost-amount').value),
-      group, category: $('cost-category').value, supplier: $('cost-supplier').value.trim(), invoiceId: job || null, jobLabel: job ? $('cost-job').selectedOptions[0].textContent : '', active: true }, records.find(r => r.id === costId), costId);
-    await commit(entry); $('cost-form').hidden = true; feedback(`Cost saved to ${location()}, dated ${entry.data.date}.`);
+    const entry = expenseEntry(records, { date: $('cost-date').value, description: $('cost-description').value.trim(), amountCents: priceInCents($('cost-amount').value),
+      group, category: $('cost-category').value, supplier: $('cost-supplier').value.trim(), invoiceId: job || null, jobLabel: job ? $('cost-job').selectedOptions[0].textContent : '' }, costOriginal, costId);
+    await commit(entry); closeCost(); feedback(`Cost saved to ${location()}, dated ${entry.data.date}.`);
   }); });
   $('pnl-month').value = singaporeDate().slice(0,7); $('stock-date').value = singaporeDate(); $('stock-date').max = singaporeDate(); $('cost-date').max = singaporeDate(); $('job-date').max = singaporeDate();
   $('pnl-month').addEventListener('change', renderReport);
@@ -348,7 +351,7 @@ export function createBusinessController(options) {
   function reset() {
     for (const id of ['catalog-form', 'cost-form']) { $(id).reset(); $(id).hidden = true; }
     $('stock-form').reset(); $('stock-date').value = singaporeDate(); $('stock-cost-field').hidden = false; $('stock-cost').required = true;
-    $('business-confirm-dialog').close(); pending = null; pendingStock = null; catalogId = null; costId = null; jobDraftId = null;
+    $('business-confirm-dialog').close(); pending = null; pendingStock = null; catalogId = null; costId = null; costOriginal = null; jobDraftId = null;
     scope = ''; source = null; refresh(true);
   }
   refresh(true);

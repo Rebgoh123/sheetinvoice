@@ -107,6 +107,15 @@ export function applyBusinessEntry(records, entry) {
   return next;
 }
 
+export function expenseEntry(records, data, previous = null, id = previous?.id || crypto.randomUUID()) {
+  const current = records.find(record => record.id === id);
+  if (current?.type === 'expense' && !current.data.active) throw new Error('This cost was removed. Use Show removed to restore it before editing.');
+  if ((current?.revision || null) !== (previous?.revision || null)) throw new Error('This cost changed after you opened it. Close the editor and reopen the cost to review its latest details.');
+  const entry = businessEntry('expense', { ...data, active: true }, previous, id);
+  applyBusinessEntry(records, entry);
+  return entry;
+}
+
 export function stockEntry(records, { itemId, date, quantity, unitCostCents, reason }) {
   requirePostingDate(date);
   requireStockDate(records, itemId, date);

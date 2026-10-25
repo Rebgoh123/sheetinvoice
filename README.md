@@ -18,7 +18,7 @@ The shared Google Sheet bar stays above every tab. It shows the active workbook 
 
 Your draft is remembered on this device. When Google access expires, **Reconnect** reloads the same Sheet without repeating setup. Refresh restores a valid connection; browser-only access lasts up to one hour, and Google may require sign-in again.
 
-**Reset** starts a fresh draft with Undo. **Close** cancels unsaved transaction edits. **Change Sheet**, **Disconnect** and **Clear this device’s data** are at the bottom of Settings.
+**Reset** starts a fresh draft with Undo. **Close** cancels unsaved transaction edits. **Change Sheet** and **Disconnect** are under **Manage connection** in the top bar. **Clear this device’s data** is at the bottom of Settings.
 
 ## Services, products, costs and P&L (first version)
 
@@ -31,6 +31,8 @@ This work is on `codex/services-inventory-pnl` for review. It has not been merge
 5. **P&L** shows monthly revenue, direct costs, gross profit, operating expenses and operating profit/loss, plus confirmed jobs, cost categories and CSV export. Revenue follows confirmed earned dates, including unpaid invoices; costs follow incurred dates. It is an SGD management report before tax and financing costs, with no automatic tax, interest or depreciation calculation.
 
 Confirmations have stable IDs: retrying or updating one does not create a second sale. Updating quantities adjusts the stock difference; existing cost snapshots stay frozen and extra units use the current inventory average. **Reverse confirmation** removes the sale from P&L and restores its stock at the original cost. Use it only when goods are actually back on hand. Separately incurred job costs remain. Deleting an invoice does not silently reverse a confirmed job.
+
+Editing or removing a cost updates P&L for its incurred month while keeping stock quantities and confirmed product costs intact. **Show removed → Restore cost** recovers the same cost and job link. Removal closes that cost's editor; a stale edit cannot silently restore it.
 
 Unsold stock receipts are inventory assets, not P&L expenses. Tracked product costs become expenses on confirmation or recorded stock usage. Nontracked products with no unit cost are flagged in the report; verify their cost is covered by a separate direct cost. Internal costs do not appear on customer invoices. Quantities are whole units; no multi-location stock, purchase orders, returns ledger, tax, multi-currency or accounting close in this version.
 
