@@ -216,6 +216,8 @@ export function createBusinessController(options) {
       if (report.itemCosts) $('pnl-categories').append(row('Product costs on confirmed sales', 'Frozen unit-cost snapshots', formatMoney(report.itemCosts)));
       if (report.stockUsageCosts) $('pnl-categories').append(row('Stock used / written off', 'Recorded stock movements', formatMoney(report.stockUsageCosts)));
     } catch (error) { report = null; $('pnl-warning').textContent = error.message; $('pnl-warning').hidden = false; }
+    // Report rows are rebuilt on refresh and month changes; keep their new buttons locked too.
+    updateDisabled();
   }
   function render() { renderCatalog(); renderCosts(); renderReport(); mode(); updateInvoice(); }
   function updateInvoice() {

@@ -33,6 +33,7 @@ let connectionEpoch = 0, loginEpoch = null, expiryTimer = null, dirty = remember
 let checkingAccess = false;
 let businessUI = null, businessBusy = false;
 let recordId = remembered?.recordId || crypto.randomUUID(), recordRevision = remembered?.recordRevision || crypto.randomUUID(), customerId = remembered?.customerId || null, recordWorkbookId = remembered?.workbookId || null;
+let recordWorkbookName = remembered?.workbookName || '';
 let baseRevision = remembered?.baseRevision || null, historyPage = 0, historyCount = 0;
 let activeView = 'invoice', previousView = 'invoice', customerMode = 'new', historyStatus = 'all';
 const paymentRetries = new Map(), deletionRetries = new Map();
@@ -166,7 +167,7 @@ function persist() {
   if (googleUser) cacheAccountId = googleUser.id;
   if (workbook) { cachedItems = workbook.savedItems; cachedDesign = workbook.design; }
   const hasData = exportFormat !== 'pdf' || dirty || profileDirty || recordWorkbookId || Object.entries(business).some(([key, value]) => !SELLER_FIELDS[key].isLabel && value.trim()) || cachedItems.length || Object.values(invoice.customer).some(value => value.trim()) || invoice.items.some(item => !isBlankItem(item)) || invoice.notes.trim();
-  deviceSaved = saveDevice(hasData ? { invoice, business, exportFormat, numberStart, automaticNumber, design: cachedDesign, savedItems: cachedItems, accountId: cacheAccountId, workbookId: recordWorkbookId,
+  deviceSaved = saveDevice(hasData ? { invoice, business, exportFormat, numberStart, automaticNumber, design: cachedDesign, savedItems: cachedItems, accountId: cacheAccountId, workbookId: recordWorkbookId, workbookName: recordWorkbookName,
     recordId, recordRevision, baseRevision, customerId, dirty, profileDirty } : null);
   $('device-storage-status').textContent = deviceSaved ? '' : 'This browser could not save on this device. Keep the tab open or save to Google Sheets.';
   renderSaveStatuses();
@@ -177,7 +178,7 @@ function persist() {
   businessUI?.updateInvoice();
 }
 function renderSaveStatuses() {
-  const state = { dirty, baseRevision, deviceSaved, connected: !!workbook, sheetName: workbook?.name, reconnecting: !!recordWorkbookId, available: !googleUnavailable };
+  const state = { dirty, baseRevision, deviceSaved, connected: !!workbook, sheetName: workbook?.name || recordWorkbookName, reconnecting: !!recordWorkbookId, available: !googleUnavailable };
   $('draft-status').textContent = draftSaveStatus(state);
   $('draft-status').hidden = !$('draft-status').textContent;
   $('invoice-save-help').textContent = invoiceSaveHelp(state);
@@ -786,7 +787,7 @@ renderItems(); updateTotals(); $("invoice-app").hidden = false; persist();
 function resetWorkingData() {
   editReturnRecord = null; resetUndo = null;
   exportFormat = 'pdf'; $('export-format').value = exportFormat;
-  cachedItems = []; cachedDesign = normalizeDesign(); cacheAccountId = null; recordWorkbookId = null;
+  cachedItems = []; cachedDesign = normalizeDesign(); cacheAccountId = null; recordWorkbookId = null; recordWorkbookName = '';
   business = normalizeSeller(); numberStart = ''; profileDirty = false; fillBusinessForm();
   invoice = newInvoice(); dirty = false; customerId = null;
   automaticNumber = invoice.number;
@@ -851,7 +852,7 @@ function updateCloudControls() {
   for (const control of [$('new-invoice'), $('history-new-invoice'), $('clear-device'), $('saved-customer'), ...document.querySelectorAll('[data-customer-mode]')]) control.disabled = draftBusy;
   $('connection-label').textContent = workbook ? googleBusy || businessBusy ? 'Working with Google Sheet…' : 'Sheet connected' : restoringSession ? 'Restoring Sheet…' : googleBusy ? 'Connecting…' : sheets ? 'Choose a Sheet' : recordWorkbookId ? 'Reconnect Sheet' : 'Not connected';
   $('connection-status').dataset.connected = String(!!workbook);
-  $('connection-summary').textContent = workbook ? workbook.name : restoringSession ? 'Reopening your saved Sheet connection…' : googleBusy ? 'Your Sheet connection is being prepared…' : googleUnavailable ? 'Google Sheet connection is unavailable on this website.' : sheets ? 'Select one Sheet for invoices, items, costs and P&L.' : recordWorkbookId ? 'Cached Sheet records · Reconnect before making changes.' : 'Device only · Connect to keep records in your Google Sheet.';
+  $('connection-summary').textContent = workbook ? workbook.name : restoringSession ? 'Reopening your saved Sheet connection…' : googleBusy ? 'Your Sheet connection is being prepared…' : googleUnavailable ? 'Google Sheet connection is unavailable on this website.' : sheets ? 'Select one Sheet for invoices, items, costs and P&L.' : recordWorkbookId ? `${recordWorkbookName ? `${recordWorkbookName} · ` : ''}Cached records · Reconnect before making changes.` : 'Device only · Connect to keep records in your Google Sheet.';
   $('history-filters').hidden = !workbook;
   renderSaveStatuses();
   businessUI?.refresh();
@@ -1058,6 +1059,7 @@ function useWorkbook(next, { businessOnly = false, render = true } = {}) {
   if (!workbook || workbook.id !== next.id) { revision++; discardExport(); }
   const changedWorkbook = recordWorkbookId !== next.id;
   recordWorkbookId = next.id;
+  recordWorkbookName = next.name;
   workbook = next;
   if (!profileDirty || changedWorkbook) { business = normalizeSeller(next.seller); numberStart = next.numberStart; profileDirty = false; fillBusinessForm(); }
   if (next.numberingWarning) {

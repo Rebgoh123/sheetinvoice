@@ -14,7 +14,7 @@ You can also **Preview PDF/JPG** without connecting Google. **Draft saved on thi
 
 The preview groups the filename, payment status, PDF/JPG selector and labelled Share/Download actions. Sharing uses your device's available share options; downloading works without file sharing support. Open the WhatsApp section to send a message and attach the downloaded invoice file. Longer invoices produce one PDF or separate JPG pages. Enlarge the preview to read it, or open **Invoice details as text**.
 
-The shared Google Sheet bar stays above every tab. It shows the active workbook and provides **Refresh records** and **Manage connection** for opening, changing or disconnecting the Sheet. Your draft and invoice save statuses remain beside the invoice.
+The shared Google Sheet bar stays above every tab. It shows the active workbook and provides **Refresh records** and **Manage connection** for opening, changing or disconnecting the Sheet. Cached records name their Sheet before reconnecting. Items, stock, job costs and P&L belong to the selected workbook. Your draft and invoice save statuses remain beside the invoice.
 
 Your draft is remembered on this device. When Google access expires, **Reconnect** reloads the same Sheet without repeating setup. Refresh restores a valid connection; browser-only access lasts up to one hour, and Google may require sign-in again.
 

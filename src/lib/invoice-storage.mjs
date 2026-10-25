@@ -56,6 +56,7 @@ export function loadDevice(storage) {
       numberStart: typeof saved.numberStart === 'string' ? saved.numberStart.slice(0, 70) : '',
       automaticNumber: typeof saved.automaticNumber === 'string' && saved.automaticNumber === invoice.number ? invoice.number : null,
       savedItems: workbookId ? items : [], accountId, workbookId,
+      workbookName: workbookId && typeof saved.workbookName === 'string' ? saved.workbookName.slice(0, 500) : '',
       recordId: uuid(saved.recordId) ? saved.recordId : crypto.randomUUID(),
       recordRevision: uuid(saved.recordRevision) ? saved.recordRevision : crypto.randomUUID(),
       baseRevision: workbookId && uuid(saved.recordId) && uuid(saved.baseRevision) ? saved.baseRevision : null,

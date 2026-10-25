@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { InvoiceSheets } from '../src/lib/invoice-sheets.mjs';
 import { BUSINESS_TAB, businessEntry, stockEntry, saleEntry, inventoryBalances, monthlyProfit } from '../src/lib/business.mjs';
 import { newInvoice, singaporeDate } from '../src/lib/invoice.mjs';
+import { loadBusinessBook, saveBusinessBook } from '../src/lib/business-storage.mjs';
 
 // Google-shaped HTTP fixture. This exercises the real request/load/write/parser path;
 // it deliberately does not claim to replace the separately documented live OAuth run.
-function googleFixture() {
-  const id = 'qa-workbook-0001';
+function googleFixture(id = 'qa-workbook-0001') {
   let file = null, tabs = [], dropReply = false, permissions = [{ type: 'user', role: 'owner' }];
   const batches = [];
   const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
@@ -61,6 +61,7 @@ function googleFixture() {
     throw new Error(`Unexpected Google request: ${method} ${url.origin}${url.pathname}`);
   }
   return {
+    fetcher,
     client: () => new InvoiceSheets({ token: 'qa-only-token', expiresAt: Date.now() + 60000, fetcher }), batches,
     dropNextReply: () => { dropReply = true; },
     removeTab: title => { tabs = tabs.filter(tab => tab.properties.title !== title); },
@@ -155,4 +156,49 @@ test('invoice revision conflicts prevent a partial confirmation; unsuitable shar
   google.makePublic();
   await assert.rejects(() => client.saveBusiness(wb.id, catalogue({ name: 'Never saved' })), error => error.code === 'privacy');
   assert.equal(google.batches.length, batchCount);
+});
+
+test('switching and reconnecting keeps catalogue, stock, job costs and P&L scoped to the workbook', async () => {
+  const a = googleFixture('qa-workbook-A'), b = googleFixture('qa-workbook-B');
+  const wa = await a.client().create('QA A', { name: 'QA Services' });
+  const wb = await b.client().create('QA B', { name: 'QA B Services' });
+  const fetcher = (url, options) => (new URL(url).pathname.includes(wb.id) ? b : a).fetcher(url, options);
+  const reconnect = () => new InvoiceSheets({ token: 'qa-only-token', expiresAt: Date.now() + 60000, fetcher });
+  let client = reconnect();
+  // Deliberately reuse IDs: a workbook, not a record ID alone, owns each book.
+  const productId = crypto.randomUUID(), serviceId = crypto.randomUUID(), jobId = crypto.randomUUID();
+  const expenseId = crypto.randomUUID(), operatingId = crypto.randomUUID();
+  async function seed(id, isB) {
+    let book = await client.load(id);
+    const service = businessEntry('catalog', { ...catalogue().data, name: isB ? 'QA B inspection' : 'QA servicing', priceCents: isB ? 12000 : 8500 }, null, serviceId);
+    const product = businessEntry('catalog', { ...catalogue().data, name: isB ? 'QA B valve' : 'QA filter', kind: 'product', unit: 'unit', priceCents: isB ? 4000 : 3000, trackStock: true }, null, productId);
+    for (const entry of [service, product]) book = (await client.saveBusiness(id, entry)).workbook;
+    book = (await client.saveBusiness(id, stockEntry(book.businessRecords, { itemId: productId, date, quantity: isB ? 5 : 10, unitCostCents: isB ? 1500 : 1200, reason: 'QA receipt' }))).workbook;
+    const invoice = { ...draft([line(service, isB ? 1 : 2, isB ? '120' : '85'), line(product, isB ? 1 : 2, isB ? '40' : '30')]), number: isB ? 'QA-B-001' : 'QA-A-001' };
+    for (const entry of [
+      businessEntry('expense', { ...cost().data, description: isB ? 'QA B labour' : 'QA labour', invoiceId: jobId, jobLabel: invoice.number, amountCents: isB ? 2500 : 4000 }, null, expenseId),
+      businessEntry('expense', { ...cost().data, description: isB ? 'QA B software' : 'QA software', group: 'operating', amountCents: isB ? 500 : 1800 }, null, operatingId),
+    ]) book = (await client.saveBusiness(id, entry)).workbook;
+    return (await client.saveBusiness(id, saleEntry(book.businessRecords, { id: jobId, invoice, date }), { id: jobId, revision: crypto.randomUUID(), baseRevision: null, invoice })).workbook;
+  }
+  await seed(wa.id, false); await seed(wb.id, true);
+  const cache = new Map(), storage = { getItem: key => cache.get(key) ?? null, setItem: (key, value) => cache.set(key, value) };
+  for (const id of [wa.id, wb.id, wa.id, wb.id]) {
+    const book = await client.load(id), isB = id === wb.id;
+    saveBusinessBook(`qa-account:${id}`, book.businessRecords, storage);
+    assert.equal(book.seller.name, isB ? 'QA B Services' : 'QA Services');
+    assert.equal(book.businessRecords.find(r => r.id === productId).data.name, isB ? 'QA B valve' : 'QA filter');
+    assert.equal(book.businessRecords.find(r => r.id === expenseId).data.invoiceId, jobId);
+    assert.equal(book.invoices[0].invoice.number, isB ? 'QA-B-001' : 'QA-A-001');
+    assert.deepEqual(inventoryBalances(book.businessRecords).get(productId), isB ? { quantity: 4, costCents: 6000 } : { quantity: 8, costCents: 9600 });
+    const report = monthlyProfit(book.businessRecords, month);
+    assert.deepEqual([report.revenue, report.jobCosts, report.operatingExpenses, report.operatingProfit], isB ? [16000, 2500, 500, 11500] : [23000, 4000, 1800, 14800]);
+    client.disconnect();
+    await assert.rejects(() => client.load(id), error => error.code === 'expired');
+    client = reconnect();
+  }
+  assert.equal(monthlyProfit(loadBusinessBook(`qa-account:${wa.id}`, storage), month).operatingProfit, 14800);
+  assert.equal(monthlyProfit(loadBusinessBook(`qa-account:${wb.id}`, storage), month).operatingProfit, 11500);
+  assert.deepEqual(loadBusinessBook('qa-account:another-workbook', storage), []);
+  assert.deepEqual(loadBusinessBook(`another-account:${wb.id}`, storage), []);
 });

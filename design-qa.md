@@ -4,6 +4,14 @@ Review: 2026-10-24–25. Branch: `codex/services-inventory-pnl`.
 
 final result: passed
 
+## Sheet switching and reconnect follow-up — 2026-10-25
+
+Two private QA Sheets were tested through the shared top connector, with different item lists, job costs, stock and P&L. [Detailed acceptance notes](docs/google-sheets-switching-test.md) record the live cases and amounts. Production workbooks were not selected. Main remains unmerged.
+
+The run found a P2 interaction issue: rebuilding report rows could make cached/busy job buttons look enabled, although the save guard still rejected writes. Report rendering now reapplies disabled states. A fresh cached B session was checked before reconnecting, after switching months and during reconnect; its job buttons remain disabled. The top bar also now names the cached workbook, using the existing text/wrapping style. The connected layout is unchanged.
+
+Evidence in `google-workflow/`: `switch-B-connected.png` shows the B workbook with S$160 revenue and S$115 profit; `switch-B-cached.png` shows its named reconnect target and disabled job actions. Final A captures verify the original S$250 revenue/S$160 profit after returning. Earlier visual comparisons below remain the layout reference. All 33 automated checks, build and whitespace validation pass.
+
 ## Universal Google Sheet connector — 2026-10-25
 
 The connection controls now live once above the tab navigation. The shared bar shows the active workbook or device-only/reconnect state, with Connect/Reconnect, Refresh records and an expandable connection panel. Workbook selection, creation, opening, changing and disconnecting are available in that panel. The former invoice/history connection prompts and three business-screen connection blocks were removed. Invoice-specific draft and save statuses remain beside the invoice. Completing Sheet selection preserves the active tab unless business details are required.
