@@ -7,16 +7,19 @@ import Icon from './InvoiceIcon.astro';
     <div class="iv-file-summary"><div class="iv-file-title"><h1 id="result-filename" tabindex="-1"></h1><span id="result-payment-status" class="iv-small-badge"></span></div><p id="result-description"></p></div>
     <div class="iv-export-toolbar">
       <div class="iv-status-filters" role="group" aria-label="File format"><button type="button" data-export-format="pdf" aria-pressed="true">PDF</button><button type="button" data-export-format="jpg" aria-pressed="false">JPG</button></div>
-      <div class="pdf-actions"><button id="share-pdf" class="iv-button iv-primary" type="button" title="Share invoice"><Icon name="share" /><span class="sr-only">Share PDF</span></button><a id="download-pdf" class="iv-button" title="Save invoice" download><span class="sr-only">Download</span><Icon name="download" /></a></div>
+      <div class="pdf-actions"><button id="share-pdf" class="iv-button iv-primary" type="button"><Icon name="share" /><span>Share PDF</span></button><a id="download-pdf" class="iv-button" download><Icon name="download" /><span>Download PDF</span></a></div>
     </div>
   </div>
   <p id="sheet-save-status" class="field-help" role="status"></p>
+  <p id="download-status" class="field-help" role="status" hidden></p>
   <p id="result-format-status" class="field-help" role="status"></p>
   <p id="result-error" class="notice" role="alert" hidden></p>
   <p id="share-status" class="field-help" role="status"></p>
-  <h2 class="iv-preview-heading">Invoice preview</h2>
-  <p id="preview-unavailable" class="field-help" hidden>The preview could not load. You can still save or share the PDF.</p>
+  <details class="iv-notes summary-area"><summary>Send a WhatsApp message</summary><p id="whatsapp-attachment-help" class="field-help">Open WhatsApp to send the message below. Download the invoice and attach the file to your message.</p><label class="sr-only" for="whatsapp-summary">WhatsApp summary</label><textarea id="whatsapp-summary" rows="5" readonly></textarea><div class="summary-actions"><button id="copy-summary" class="iv-text-button" type="button"><Icon name="copy" />Copy message</button><a id="open-whatsapp" class="iv-text-button" target="_blank" rel="noopener noreferrer" aria-describedby="whatsapp-attachment-help">Open WhatsApp<Icon name="external" /></a></div></details>
+  <div class="iv-preview-title"><h2>Invoice preview</h2><button id="enlarge-preview" class="iv-text-button" type="button" aria-haspopup="dialog" aria-controls="preview-dialog" hidden>Enlarge preview<Icon name="arrow" /></button></div>
+  <p id="preview-unavailable" class="field-help" hidden>The preview could not load. You can still download or share the PDF.</p>
   <div id="image-page-controls" class="history-pagination" hidden><button id="image-previous" class="iv-text-button" type="button">Previous page</button><span id="image-page" role="status"></span><button id="image-next" class="iv-text-button" type="button">Next page</button></div>
   <img id="invoice-image" class="invoice-image-preview" alt="Invoice preview" hidden />
-  <details class="iv-notes summary-area"><summary>WhatsApp message</summary><label class="sr-only" for="whatsapp-summary">WhatsApp summary</label><textarea id="whatsapp-summary" rows="7" readonly></textarea><div class="summary-actions"><button id="copy-summary" class="iv-text-button" type="button"><Icon name="copy" />Copy message</button><a id="open-whatsapp" class="iv-text-button" target="_blank" rel="noopener noreferrer">Open WhatsApp<Icon name="external" /></a></div></details>
+  <details class="iv-notes summary-area"><summary>Invoice details as text</summary><div id="invoice-text-content" class="iv-text-invoice"></div></details>
+  <dialog id="preview-dialog" class="iv-dialog iv-preview-dialog" aria-labelledby="preview-dialog-heading" aria-describedby="preview-dialog-help"><div class="iv-title-row"><h2 id="preview-dialog-heading">Enlarged invoice preview</h2><button id="close-preview" class="iv-button" type="button" autofocus>Close preview<Icon name="close" /></button></div><p id="preview-dialog-help" class="field-help">Scroll across or down to read this invoice page at a larger size.</p><div class="iv-preview-scroll" tabindex="0" role="region" aria-label="Enlarged invoice page"><img id="enlarged-invoice-image" alt="Enlarged invoice preview" /></div></dialog>
 </section>

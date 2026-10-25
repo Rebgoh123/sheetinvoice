@@ -1,5 +1,6 @@
 import { SELLER_FIELDS, normalizeSeller, normalizeSavedItem, normalizeInvoice, validateInvoice, validateSeller, invoiceTotal, lineTotal, whatsappNumber, invoiceNumberStartError, messageTemplateFromPrefix } from './invoice.mjs';
 import { DESIGN_SETTINGS, normalizeDesign, validateDesign } from './invoice-design.mjs';
+import { BUSINESS_TAB, BUSINESS_HEADER, parseBusinessRows, applyBusinessEntry, validateBusinessBook } from './business.mjs';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const WORKBOOK_VERSION = 'sheetinvoice-v1';
@@ -13,7 +14,7 @@ export const TABLES = {
 export const SAVED_ITEMS_TAB = 'Saved items';
 export const SAVED_ITEMS_HEADER = ['Description', 'Quantity', 'Unit price (SGD)'];
 export const DESIGN_TAB = 'Invoice design';
-const optionalTables = { [SAVED_ITEMS_TAB]: SAVED_ITEMS_HEADER, [DESIGN_TAB]: ['Setting', 'Value', 'Options'] };
+const optionalTables = { [SAVED_ITEMS_TAB]: SAVED_ITEMS_HEADER, [DESIGN_TAB]: ['Setting', 'Value', 'Options'], [BUSINESS_TAB]: BUSINESS_HEADER };
 const designRows = () => Object.values(DESIGN_SETTINGS).map(setting => [setting.label, setting.value, setting.options]);
 const businessKeys = Object.fromEntries(Object.entries(SELLER_FIELDS).map(([key, field]) => [key, field.sheetKey ?? field.label]));
 const businessRows = seller => {
@@ -74,6 +75,8 @@ export function parseWorkbook(metadata, ranges) {
   const optional = Object.fromEntries(Object.keys(optionalTables).filter(title => Number.isInteger(tabs[title])).map(title => [title, ranges[optionalIndex++]?.values || []]));
   const catalog = parseSavedItems(optional[SAVED_ITEMS_TAB]);
   const design = parseDesign(optional[DESIGN_TAB]);
+  let businessRecords = [], businessWarning = '';
+  try { businessRecords = parseBusinessRows(optional[BUSINESS_TAB]); } catch (error) { businessWarning = error.message; }
   // Rows are revisions. Append order is authoritative, including saves from another phone.
   const latest = new Map();
   for (const values of tables.Invoices) {
@@ -92,6 +95,7 @@ export function parseWorkbook(metadata, ranges) {
     customers.set(values[0], { id: values[0], name: values[1].slice(0, 120), phone: String(values[2] || '').slice(0, 40), address: String(values[3] || '').slice(0, 400) });
   }
   return { id: metadata.spreadsheetId, name: metadata.properties.title, tabs, tables, seller: normalizeSeller(seller), numberStart, numberingWarning: invoiceNumberStartError(numberStart), design: design.value, designWarning: design.warning, savedItems: catalog.items, savedItemsWarning: catalog.warning,
+    businessRecords, businessWarning, businessRows: optional[BUSINESS_TAB]?.slice(1) || [],
     customers: [...customers.values()].sort((a, b) => a.name.localeCompare(b.name)),
     invoices: [...latest.values()].filter(record => !record.deleted).reverse(),
     deletedInvoices: [...latest.values()].filter(record => record.deleted) };
@@ -165,6 +169,16 @@ export function planDelete(workbook, { id, revision, baseRevision }, now = new D
     snapshot.customer.name, invoiceTotal(snapshot), '[DELETED]', JSON.stringify({ deleted: true })])];
 }
 
+export function planBusinessSave(workbook, entry) {
+  if (workbook.businessWarning) throw new SheetsError(workbook.businessWarning, 'schema');
+  if (!Number.isInteger(workbook.tabs[BUSINESS_TAB])) throw new SheetsError('Business tracking has not been enabled for this workbook.', 'schema');
+  const existing = workbook.businessRecords.find(record => record.id === entry.id);
+  if (existing?.revision === entry.revision) return [];
+  if (workbook.businessRows?.length >= 9999) throw new SheetsError('The business ledger is full. Export records and start a new workbook.', 'limit');
+  try { applyBusinessEntry(workbook.businessRecords, entry); } catch (error) { throw new SheetsError(error.message, 'validation'); }
+  return [writeRow(workbook.tabs[BUSINESS_TAB], [entry.id, entry.revision, entry.updatedAt, entry.type, JSON.stringify(entry.data)])];
+}
+
 export class InvoiceSheets {
   constructor({ token, expiresAt, fetcher = globalThis.fetch }) { this.token = token; this.expiresAt = expiresAt; this.fetcher = fetcher.bind(globalThis); this.controller = new AbortController(); }
   disconnect() { this.token = null; this.controller.abort(); }
@@ -225,7 +239,7 @@ export class InvoiceSheets {
     }
     for (const title of Object.keys(optionalTables)) {
       const tab = metadata.sheets.find(sheet => sheet.properties.title === title);
-      if (tab) query.append('ranges', `'${title}'!A1:C${Math.min(tab.properties.gridProperties?.rowCount || 1000, 10001)}`);
+      if (tab) query.append('ranges', `'${title}'!A1:${title === BUSINESS_TAB ? 'E' : 'C'}${Math.min(tab.properties.gridProperties?.rowCount || 1000, 10001)}`);
     }
     const values = await this.request(`${SHEETS}/${id}/values:batchGet?${query}`);
     return parseWorkbook(metadata, values.valueRanges || []);
@@ -276,6 +290,27 @@ export class InvoiceSheets {
     if (requests.length) await this.request(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
     return this.load(id);
   }
+  async saveBusiness(id, entry, invoiceRecord = null) {
+    let current = await this.load(id);
+    if (!Number.isInteger(current.tabs[BUSINESS_TAB])) current = await this.setupOptionalTab(id, BUSINESS_TAB);
+    const requests = planBusinessSave(current, entry);
+    const invoicePlan = invoiceRecord ? planSave(current, invoiceRecord) : null;
+    if (invoicePlan) requests.push(...invoicePlan.requests);
+    if (requests.length) await this.request(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
+    return { customerId: invoicePlan?.customerId, workbook: await this.load(id) };
+  }
+  async importBusiness(id, entries) {
+    let current = await this.load(id);
+    if (!Number.isInteger(current.tabs[BUSINESS_TAB])) current = await this.setupOptionalTab(id, BUSINESS_TAB);
+    if (current.businessWarning) throw new SheetsError(current.businessWarning, 'schema');
+    const records = current.businessRecords;
+    if (records.length) throw new SheetsError('Device records can only be imported into an empty business ledger. Export them for a manual merge.', 'conflict');
+    // Import complete snapshots, including archived items and their stock history.
+    const checked = validateBusinessBook(entries);
+    const requests = checked.map(entry => writeRow(current.tabs[BUSINESS_TAB], [entry.id, entry.revision, entry.updatedAt, entry.type, JSON.stringify(entry.data)]));
+    if (requests.length) await this.request(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
+    return this.load(id);
+  }
   async saveSeller(id, seller, numberStart) {
     const errors = validateSeller(seller);
     if (numberStart !== undefined && invoiceNumberStartError(numberStart)) errors.push(invoiceNumberStartError(numberStart));
@@ -297,7 +332,7 @@ export class InvoiceSheets {
     if (Number.isInteger(current.tabs[title])) return current;
     const sheetId = Math.max(...Object.values(current.tabs)) + 1;
     await this.request(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: [
-      { addSheet: { properties: { sheetId, title, gridProperties: { rowCount: 1000, columnCount: 3, frozenRowCount: 1 } } } },
+      { addSheet: { properties: { sheetId, title, gridProperties: { rowCount: 1000, columnCount: optionalTables[title].length, frozenRowCount: 1 } } } },
       writeRow(sheetId, optionalTables[title], 0),
       ...(title === DESIGN_TAB ? designSetup(sheetId) : []),
     ] }) });

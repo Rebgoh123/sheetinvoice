@@ -1,0 +1,144 @@
+# SheetInvoice services, stock and P&L — visual QA
+
+Review: 2026-10-24–25. Branch: `codex/services-inventory-pnl`.
+
+final result: passed
+
+## Current feature review
+
+This is acceptance of the local UI and accounting rules for the first version. The existing invoice visual language is the reference; Items, Costs and P&L are new screens with no supplied mockup. Main was not merged or published. The prior workflow review is retained below.
+
+**Source visual truth:** `/Users/rebecca.goh/.codex/visualizations/2026/10/24/01a16e49-7889-7273-801b-7bcf235e1aec/sheetinvoice-workflow-review/implementation/01-mobile-draft.png` (390 × 844 JPEG pixels, 390 × 844 CSS viewport).
+
+**Implementation URL:** `http://127.0.0.1:4321/`.
+
+**Evidence directory:** `/Users/rebecca.goh/.codex/visualizations/2026/10/24/01a16e49-7889-7273-801b-7bcf235e1aec/inventory-pnl/`.
+
+| Evidence | Pixels and state |
+| --- | --- |
+| `invoice-mobile.jpg` | 390 × 2275 full page; mixed confirmed service/product invoice, unpaid, device-only book |
+| `items-desktop.jpg` | 1280 × 1415 full page; service and tracked product, 8 units and S$96 stock value |
+| `costs-mobile.jpg` | 390 × 865 full page; linked S$40 labour and S$18 operating expense |
+| `pnl-mobile.jpg` | 390 × 1732 initial full page; navigation and density finding |
+| `pnl-mobile-fixed.jpg` | 390 × 1686 corrected full page; all five tabs and four totals visible within the first 844 CSS px |
+| `pnl-small-mobile.jpg` | 320 × 1812 full page; 320 × 740 viewport, no document overflow; keyboard selection keeps P&L visible |
+| `pnl-desktop-final.jpg` | 778 × 1457 full page at the app's default panel width; S$230 revenue, S$64 direct costs, S$166 gross profit, S$148 operating profit |
+| `stock-validation-desktop.jpg` | 1280 × 1619 full page; insufficient-stock alert at top and unconfirmed edit state |
+| `comparison.html` / `comparison.jpg` | Existing invoice and implementation together, plus initial/corrected P&L together; 390 CSS px per image, top 844 px cropped consistently |
+
+Captures use one image pixel per CSS pixel; no density resampling. Full-page invoice capture includes the existing sticky action footer at its viewport position. Heading and totals differ intentionally because the current state is an edited confirmed job. Transient feedback in the initial P&L capture is excluded from spacing drift assessment. The 1:1 combined comparison makes labels, typography, borders and controls readable; no additional magnified region was necessary.
+
+**Comparison history and fixes:**
+
+- [P2, fixed] The initial 390 px P&L capture hid its selected tab beyond the visible navigation. Mobile uses the concise History label, and selection/resize keeps the active tab in view. The accessible name remains Past transactions. Post-fix evidence: `pnl-mobile-fixed.jpg`, `pnl-small-mobile.jpg` and the combined comparison.
+- [P2, fixed] Long introductory copy pushed the dashboard totals down. The basis explanation now follows the four totals, while the date/storage basis stays clear above them. Post-fix evidence: `pnl-mobile-fixed.jpg` and `pnl-desktop-final.jpg`.
+- [P2, fixed] Business validation appeared after the long invoice form. Alerts now precede the panel, and navigating to another view clears unrelated alerts/feedback. Editing a confirmed invoice clearly states that changes are not confirmed. Post-fix evidence: `stock-validation-desktop.jpg` and browser verification.
+- [P2, fixed] A startup item-row rerender initially reset visible line totals to zero while the invoice total stayed correct. Startup now recomputes totals; the final invoice capture shows S$170 + S$60 = S$230.
+
+**Required fidelity surfaces:**
+
+- Typography: existing system font, weights, input sizes, small labels and heading hierarchy retained. Long descriptions wrap within their column. Monthly totals use tabular numerals; negative profit uses a minus sign and semantic red.
+- Spacing/layout: existing panel, border and form spacing extended to two-column desktop forms and single-column phone forms. P&L cards use four columns at larger widths and two on phones. Document width equals 390 and 320 CSS px in the corresponding checks. Horizontal navigation at 320 px remains keyboard accessible.
+- Colors/tokens: existing green/teal palette, neutral surfaces, borders, success feedback and error styling reused. No new theme or illustration system.
+- Image/asset quality: existing vector icons retained; no raster assets or approximations added to the product. Screenshot comparisons show sharp controls at 1:1.
+- Copy/content: device saves, Google saves, confirmations and downloaded files are distinct. Confirmation previews show revenue, internal product costs and stock quantity changes; returns/reversal explicitly describe restoring goods. Monthly basis includes unpaid confirmed jobs and incurred costs. Internal costs stay off invoices.
+
+**Primary interactions verified in the browser:** creating services and tracked products; opening receipt of 10 filters at S$12; confirming two services plus one filter; repeating confirmation without duplicate stock/revenue; adding labour and operating costs; reload persistence; increasing the filter quantity to two (8 remaining); insufficient-stock rejection; reversal (revenue/product cost removed, incurred costs retained); reconfirming; switching to an empty month; opening a job; keyboard tab navigation at 320 px; CSV export contents; JSON backup contents; refusing import into a nonempty book. Only clearly labelled demo records were used locally.
+
+**Validation:** 26 automated checks passed, including optional untracked product costs, rounding, frozen weighted costs, stale revisions, corrupted data, storage failure, legacy workbooks, atomic cloud confirmation planning and safe imports. Production build and whitespace checks passed. Browser error/warning log was empty at the final check.
+
+**Residual test gap:** this local build has no Google OAuth configuration. Live Google authorization, network retries and round-trip writes were not exercised against a real Sheet; cloud request planning and batching were tested with stubs. The first version assumes one stock operator at a time because Google Sheets cannot atomically compare revisions across browsers. These limits are documented in README; they are not claimed as live integration acceptance.
+
+**Implementation checklist:** complete. No actionable P0/P1/P2 findings remain within the local review scope. Temporary viewport overrides were reset. Final dashboard tab retained for review.
+
+---
+
+# Prior invoice workflow review
+
+Date: 2026-10-24
+
+final result: passed
+
+## Scope and intended changes
+
+Implement the approved workflow audit in the existing application: distinguish device drafts, Google Sheet records and downloaded files; clarify completion actions; improve mobile access to the total/actions; simplify business setup; add persistent field errors and readable invoice details. The existing visual language and invoice file design remain the reference. This is a local UI acceptance result, not certification of live Google integration or full accessibility compliance.
+
+## Source visual truth
+
+All source captures are in:
+
+`/Users/rebecca.goh/.codex/visualizations/2026/10/24/01a16e49-7889-7273-801b-7bcf235e1aec/sheetinvoice-workflow-review/`
+
+- `07-mobile-invoice-form.png`: original 390 × 1385 full-page form, matching sample customer, items, total and PDF format.
+- `04-invoice-filled.png`: original 1280 × 1012 desktop form.
+- `05-pdf-preview.png`: original 1280 × 1685 preview.
+- `06-mobile-preview-whatsapp.png`: original mobile preview/message layout.
+- `02b-business-details-edited.png`: original business setup and persistence wording.
+
+## Rendered implementation and comparison inputs
+
+Local app: `http://127.0.0.1:4321/`
+
+Implementation captures and comparison documents are in the source folder's `implementation/` directory:
+
+- `01-mobile-draft.png`: 390 × 844 viewport, filled draft, PDF selected.
+- `02-mobile-business.png`: expanded business section, optional message settings collapsed.
+- Disconnected history and return-to-draft were verified through the live DOM; the temporary post-resize history image was rejected because it did not show the full screen.
+- `04-mobile-validation.png`: persistent missing-customer error after focus moves away.
+- `05-mobile-preview.png`: explicit file actions and Sheet record state.
+- `06-mobile-download-status.png`: PDF download-started feedback, independent of Sheet save state.
+- `07-mobile-whatsapp.png`: message and attachment instructions above the image.
+- `08-mobile-text-invoice-fixed.png`: final 390 × 844 readable text invoice and table.
+- `09-mobile-enlarged.png`: enlarged preview dialog.
+- `10-small-mobile-draft.png`: 320 × 740 viewport; no document horizontal overflow; preview action bottom 728 px.
+- `11-desktop-draft.png`: 1280 × 1136 full-page capture.
+- `12-desktop-preview.png`: 1280 × 2237 full-page capture with text details expanded.
+- `comparison-mobile.png` / `compare-mobile.html`: source and implementation in one comparison view, each 390 CSS px wide at 1:1. Original full-page image is clipped to the top 844 px. Capture density is one image pixel per CSS pixel; no resampling was needed.
+- `comparison-desktop.png` / `compare-desktop.html`: both 1280 px source images displayed at the same 570 px width for overall composition. The original price field has focus, while the new form heading has focus; that focus-state difference is excluded from drift assessment.
+- `comparison-table.png` / `compare-table.html`: the initial and corrected mobile text tables together at 1:1, with a small scroll-position difference explicitly recorded.
+
+Screenshots preserve the browser-returned image bytes. The `.png` names follow the original audit naming; the browser encoded these captures as JPEG.
+
+## Required fidelity surfaces
+
+- **Fonts and typography:** existing system-font family, hierarchy, weights and invoice typefaces retained. Expanded status wording wraps at 320 px without hiding controls. Numeric table values remain on one line after the correction below.
+- **Spacing and layout:** desktop card width, item grid, navigation and spacing remain consistent with the source. The mobile status label and sticky action footer deliberately change the initial viewport. The preview actions remain usable at 390 px; no document overflow was observed at 320 or 390 px.
+- **Colors and tokens:** existing surface, text, accent, status, border and focus tokens retained. No new theme or asset palette was introduced. This was not a measured contrast audit.
+- **Image quality:** the existing PDF/JPG renderer and invoice appearance are unchanged. Enlarged preview uses the existing generated preview image at a readable width within a scrollable dialog. No generated or replacement decorative assets were needed.
+- **Copy and content:** visible labels distinguish local drafts, Sheet records and file downloads. Downloads announce only that the download started. Business defaults report their own persistence state. The absent local Google configuration is explained beside the unavailable actions.
+
+## Comparison history and findings
+
+1. **Initial implementation:** mobile actions and status labels were visible, but the new text invoice table broke `Qty` and `S$170.00` across lines. Severity: P2. Evidence: `08-mobile-text-invoice.png`.
+2. **Correction:** numeric/header cells now keep their values intact. The containing region is keyboard-focusable and can scroll when necessary. Description text still wraps.
+3. **Post-fix check:** inspected `08-mobile-text-invoice-fixed.png` and the combined `comparison-table.png`. The quantity header and monetary amounts stay intact. Finding resolved.
+4. **Final comparison:** inspected combined mobile and desktop comparisons, plus enlarged preview, business setup, history, validation and text detail captures. No remaining actionable P0/P1/P2 findings in the reviewed UI states.
+
+Focused evidence was necessary for status copy, fixed mobile actions and numeric table wrapping. These were inspected at 1:1 in the mobile comparisons and dedicated interaction captures; the reduced desktop comparison was used only for overall layout.
+
+## Verification
+
+- `npm test`: 8 tests passed. Covers device-only drafts, edits following a Sheet save, failed browser storage, reconnecting, completed cloud saves despite failed local storage, separate business/file outcomes, untouched drafts and unavailable Google saving.
+- `npm run build`: passed.
+- `node --check src/lib/invoice-client.mjs`: passed.
+- `git diff --check`: passed.
+- Browser: restored a remembered draft, changed PDF/JPG formats, generated both formats, triggered PDF and JPG downloads with distinct feedback, corrected a persistent validation error, used offline business setup, returned from history without resetting, opened text details, opened enlarged preview and dismissed it with Escape.
+- Browser console warnings/errors: none reported in the inspected session.
+- Temporary viewport overrides were reset after checking 390 × 844 and 320 × 740. Desktop captures used the normal 1280 px browser width.
+
+## Limits and follow-up
+
+- Public Google configuration is absent locally. Live consent, workbook selection, save/reconnect requests and saved-record management were not exercised. Tests verify the status decisions; they do not replace a live Google integration check.
+- Native sharing, WhatsApp sending, multi-page export, a complete keyboard traversal, screen readers, printed output and exported-document accessibility were not fully tested.
+- No new P3 visual polish is required for this pass. The next useful validation is the configured Google save → edit → save/reconnect lifecycle.
+
+## Implementation checklist
+
+- [x] Separate device, Sheet record and file statuses.
+- [x] Handle post-save edits and failed device storage without false success messages.
+- [x] Show visible download/share labels and attachment guidance.
+- [x] Keep mobile total and actions reachable; expose connection text.
+- [x] Simplify business setup and return to invoicing.
+- [x] Add persistent field errors and optional-field labels.
+- [x] Add enlarged and structured text invoice previews.
+- [x] Verify local interactions and visual corrections.

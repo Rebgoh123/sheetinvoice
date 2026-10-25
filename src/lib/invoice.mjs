@@ -126,7 +126,7 @@ export function lineTotal(item) {
 }
 
 export const invoiceTotal = (invoice) => invoice.items.reduce((sum, item) => sum + (lineTotal(item) ?? 0), 0);
-export const formatMoney = cents => `S$${moneyFormatter.format(cents / 100)}`;
+export const formatMoney = cents => `${cents < 0 ? '-' : ''}S$${moneyFormatter.format(Math.abs(cents) / 100)}`;
 export const displayDate = date => displayDateFormatter.format(new Date(`${date}T12:00:00+08:00`));
 
 export function whatsappNumber(value) {
@@ -229,7 +229,8 @@ export function normalizeInvoice(source, { preserveLegacyLabels = true } = {}) {
       phoneLabel: source.seller?.phoneLabel ?? '', registrationLabel: source.seller?.registrationLabel ?? 'Registration',
     } : {}) }),
     design: normalizeDesign(source.design),
-    items: source.items.slice(0, MAX_ITEMS).map((item) => ({ description: take(item?.description, 240), quantity: take(item?.quantity, 3, "1"), price: take(item?.price, 10) })),
+    items: source.items.slice(0, MAX_ITEMS).map((item) => ({ description: take(item?.description, 240), quantity: take(item?.quantity, 3, "1"), price: take(item?.price, 10),
+      ...(typeof item?.catalogId === 'string' && /^[a-f0-9-]{36}$/i.test(item.catalogId) ? { catalogId: item.catalogId } : {}) })),
     notes: take(source.notes, 1200),
   };
 }

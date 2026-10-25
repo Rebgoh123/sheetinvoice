@@ -8,13 +8,35 @@ Free, open-source invoicing on phone and desktop, backed by your own private Goo
 
 1. **Connect Google Sheet**, then select an existing SheetInvoice workbook or create a private one. Other spreadsheet layouts are not supported.
 2. Add your **Business details** and choose **Save & start invoicing**.
-3. Enter a customer and items, then **Save** or **Save & PDF/JPG**. New invoices are unpaid. Use **Past transactions** to preview, edit, mark paid or delete them.
+3. Enter a customer and items, then **Save to Sheet** or **Save & preview PDF/JPG**. New invoices are unpaid. Use **Past transactions** to preview, edit, mark paid or delete saved records.
 
-The preview groups the filename, payment status, PDF/JPG selector and Share/Save icons. Sharing uses your device's available share options; downloading works without file sharing support. Longer invoices produce one PDF or separate JPG pages.
+You can also **Preview PDF/JPG** without connecting Google. **Draft saved on this device** means the current draft is remembered in this browser; **Invoice record saved to your Google Sheet** confirms a Sheet save. Downloading a file is separate from saving a record, and downloaded-only invoices do not appear in Past transactions.
+
+The preview groups the filename, payment status, PDF/JPG selector and labelled Share/Download actions. Sharing uses your device's available share options; downloading works without file sharing support. Open the WhatsApp section to send a message and attach the downloaded invoice file. Longer invoices produce one PDF or separate JPG pages. Enlarge the preview to read it, or open **Invoice details as text**.
 
 Your draft is remembered on this device. When Google access expires, **Reconnect** reloads the same Sheet without repeating setup. Refresh restores a valid connection; browser-only access lasts up to one hour, and Google may require sign-in again.
 
 **Reset** starts a fresh draft with Undo. **Close** cancels unsaved transaction edits. **Change Sheet**, **Disconnect** and **Clear this device’s data** are at the bottom of Settings.
+
+## Services, products, costs and P&L (first version)
+
+This work is on `codex/services-inventory-pnl` for review. It has not been merged or published.
+
+1. In **Items**, create a **Service** or **Product**. Services do not use inventory. Products can optionally track stock; untracked products can have an internal unit cost. Existing Saved items tags and custom invoice lines continue to work as services.
+2. For tracked products, **Receive stock** with quantity, purchase cost per unit and a reference. Use this for opening stock too. **Stock used / lost** records material usage or write-offs at the moving weighted-average cost. Enter stock transactions in date order; backdated movements that would change earlier costing are rejected.
+3. Add catalogue items to an invoice. Under **Stock, job costs & P&L**, choose the date the sale/job was earned and **Confirm sale / job**. Review the revenue and stock issues before confirming. Saving, previewing, downloading and marking paid do not confirm a job.
+4. In **Costs**, record incurred direct job costs (optionally linked to a job) or operating expenses. Edit, remove and restore costs as needed. Record tracked stock purchases in Items rather than expensing them again here.
+5. **P&L** shows monthly revenue, direct costs, gross profit, operating expenses and operating profit/loss, plus confirmed jobs, cost categories and CSV export. Revenue follows confirmed earned dates, including unpaid invoices; costs follow incurred dates. It is an SGD management report before tax and financing costs, with no automatic tax, interest or depreciation calculation.
+
+Confirmations have stable IDs: retrying or updating one does not create a second sale. Updating quantities adjusts the stock difference; existing cost snapshots stay frozen and extra units use the current inventory average. **Reverse confirmation** removes the sale from P&L and restores its stock at the original cost. Use it only when goods are actually back on hand. Separately incurred job costs remain. Deleting an invoice does not silently reverse a confirmed job.
+
+Unsold stock receipts are inventory assets, not P&L expenses. Tracked product costs become expenses on confirmation or recorded stock usage. Nontracked products with no unit cost are flagged in the report; verify their cost is covered by a separate direct cost. Internal costs do not appear on customer invoices. Quantities are whole units; no multi-location stock, purchase orders, returns ledger, tax, multi-currency or accounting close in this version.
+
+With a connected Sheet, all new business records append revisions to an optional **Business ledger** tab. It is created automatically on the first business save in older workbooks. Keep its headings and JSON intact. Cloud confirmation saves the invoice and sale/stock snapshot in one batch. Invoice history remains in the original tabs; the Saved items Quantity column is never treated as stock.
+
+Without a Sheet, the business book is saved in this browser. Confirmed jobs can be reopened from P&L; **Past transactions** remains Google invoice history. Use **Items → Export business backup** regularly. Connecting a Sheet keeps device records separate; **Import device records** explicitly copies them into an empty Sheet business ledger. JSON backups can also be imported into an empty book. A cached Sheet book becomes read-only after disconnection/expiry until reconnected. Clearing device data also clears device-only books and cached Sheet business records.
+
+Use one operator at a time for stock. Google Sheets offers no atomic compare-and-swap across browsers: fresh reads and revision checks detect stale edits, but simultaneous saves from separate devices can race. Export a backup before large changes. Business books support up to 5,000 current records, 9,999 ledger revisions and a 4 MB local backup/cache.
 
 ## Customise
 
@@ -86,7 +108,7 @@ The default address is `https://OWNER.github.io/REPOSITORY/`. Override `PUBLIC_S
 
 **The app reads and saves your chosen Sheet directly from your browser. No application backend receives or stores records or generated files.** Keep the Sheet Restricted, shared only with individual Editors; public, published, domain and group sharing are refused.
 
-- Device storage remembers the current draft, business defaults, design, saved items and account/Sheet identifiers. Anyone using the same browser profile can see this data. A short-lived access token uses tab session storage, readable by scripts on the same website origin. Full history and generated files remain in memory.
+- Device storage remembers the current draft, business defaults, design, saved items, account/Sheet identifiers and business books (including confirmed job/customer snapshots, stock values and costs). Anyone using the same browser profile can see this data. A short-lived access token uses tab session storage, readable by scripts on the same website origin. The full Google invoice history and generated files remain in memory.
 - **Disconnect** or **Clear this device’s data** removes remembered data without deleting saved Sheet records. Device storage is not a backup. Deleting a transaction adds a deletion revision; earlier Sheet rows remain for recovery and numbering.
 - No analytics, ads or paid tier. Google receives API traffic; the static host may log ordinary page requests. See the [full privacy notice](https://rebgoh123.github.io/sheetinvoice/privacy/); forks should update it for their deployment.
 - SGD and Singapore date/phone defaults; up to 40 invoice items and 100 saved items. No tax, deposits or discounts. Archive to a new workbook before 10,000 rows per tab.
@@ -94,6 +116,6 @@ The default address is `https://OWNER.github.io/REPOSITORY/`. Override `PUBLIC_S
 
 ## Source guide
 
-`src/components/` holds the views; `invoice-client.mjs` coordinates them. `invoice.mjs` handles validation, totals and messages; `invoice-sheets.mjs` handles Google/workbooks; `invoice-storage.mjs` handles browser storage. `invoice-export.mjs` shares PDF/JPG rendering, with app styles in `src/styles/invoice.css`.
+`src/components/` holds the views; `invoice-client.mjs` coordinates them. `invoice.mjs` handles validation, totals and messages; `invoice-sheets.mjs` handles Google/workbooks; `invoice-storage.mjs` handles draft storage. `business.mjs` contains stock, confirmation and P&L rules; `business-client.mjs` connects their UI; `business-storage.mjs` persists separate books. `invoice-export.mjs` shares PDF/JPG rendering, with app styles in `src/styles/invoice.css`. Run `npm test` and `npm run build` to verify changes.
 
 [MIT license](LICENSE). Dependencies retain their own licenses.
