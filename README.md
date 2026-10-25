@@ -74,6 +74,8 @@ npm run dev
 
 Add the public Google configuration below to `.env` for Sheet access. PDF/JPG generation also works without Google. Use `npm run build` to create `dist/`, and `npm run preview` to preview it.
 
+For Google testing, use `http://localhost:4321` and add that exact address to the Web OAuth client's **Authorized JavaScript origins**, keeping existing origins. `127.0.0.1` is a separate origin. Put local public values in ignored `.env.local`; never add a client secret or access token. See [Google Sheets workflow acceptance](docs/google-sheets-workflow-test.md) for the test sequence and expected P&L totals.
+
 ## Google setup for your own copy
 
 A fork needs credentials authorised for its website. In one Google Cloud project:

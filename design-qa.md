@@ -4,7 +4,31 @@ Review: 2026-10-24–25. Branch: `codex/services-inventory-pnl`.
 
 final result: passed
 
-## Current feature review
+## Google Sheets acceptance and consistency follow-up — 2026-10-25
+
+**Result: passed.** The real Google Sheets workflow and the updated business screens were verified on this branch. The earlier missing-OAuth test gap below is resolved for normal sign-in, private workbook creation, saves, refresh, session expiry/reconnect and round-trip loading. The full run and expected amounts are recorded in [Google Sheets workflow acceptance](docs/google-sheets-workflow-test.md). Main remains unmerged and unpublished.
+
+**Visual reference:** the existing invoice design and the previous feature capture `inventory-pnl/pnl-mobile-fixed.jpg`. **Rendered result:** `http://localhost:4321/` and the 390 px local demonstration view at `http://127.0.0.1:4321/`. Evidence is under `/Users/rebecca.goh/.codex/visualizations/2026/10/24/01a16e49-7889-7273-801b-7bcf235e1aec/google-workflow/`.
+
+| Evidence | State |
+| --- | --- |
+| `pnl-consistent-mobile.jpg` | 390 px wide; all five icon/text tabs fit; shared status and refresh/connect controls; four totals visible in the first 844 CSS px |
+| `comparison.html` / `comparison.jpg` | Previous feature view and updated controls together, each 390 CSS px at 1:1, clipped to 844 px; matching local demonstration records |
+| `live-before-confirmation.png` | Real Sheet records: no revenue before confirmation; S$58 incurred costs |
+| `live-confirmation-review.png` | Real job review: S$250 revenue, S$32 product costs and two units issued |
+| `live-pnl-final.png` | Rebuilt app after reconnect and reload: Sheet connected; S$250 revenue, S$72 direct costs, S$178 gross profit and S$160 operating profit |
+
+**Comparison and fixes:** Items, Costs and P&L now use the existing Lucide icon treatment. Their shared record-status component consistently places Refresh records and Connect/Reconnect beside the storage explanation, with 44 px action targets. Primary stock submission matches other form saves. Device records, cached Sheet records and live Sheet saves have distinct wording; stale success feedback clears when a new write starts. The final combined comparison preserves typography, green/neutral colors, panel borders and spacing. The extra status actions intentionally increase the disconnected panel height; all four totals remain visible. The updated mobile capture has keyboard focus on P&L; that focus outline is excluded from visual drift. No product raster assets were introduced.
+
+**Interaction corrections:** new form errors clear after correction/reset; hidden cost/reorder fields are disabled; stock usage cannot be blocked by a hidden invalid purchase cost. Invoice/Google operations disable conflicting business actions. Confirmation shows Saving… and cannot be cancelled during its write. Refresh remains available after a repaired ledger schema. These states were checked through the rendered forms and real Sheet writes.
+
+**Live results:** service plus tracked/untracked products, stock receipt, linked labour, operating expense, invoice save, confirmation, repeated confirmation, paid status, reload, quantity edits, insufficient-stock rejection, reversal and reconfirmation all passed. Final stock is eight filters worth S$96. CSV and JSON backup contents match the report. The paid customer PDF generated successfully; its preview and text show selling prices and total, without internal costs. A different reporting month shows zero totals. Normal session expiry makes the cached report read-only; reconnect restores the same records.
+
+**Validation:** all 30 automated checks, production build and whitespace checks passed. Added HTTP transport tests cover the complete financial workflow, legacy ledger creation, lost-response retry, invoice conflicts and sharing rejection; fault cases use a fixture rather than live fault injection. Source-controlled files omit private workbook links, account data and API configuration.
+
+**Remaining scope limits:** Drive Picker, simultaneous stock operators, message delivery and a complete assistive-technology audit were not exercised. Google Sheets still requires one stock operator at a time. No actionable P0/P1/P2 visual findings remain in the reviewed states. Temporary viewport overrides are reset.
+
+## Initial feature review — before live Google acceptance
 
 This is acceptance of the local UI and accounting rules for the first version. The existing invoice visual language is the reference; Items, Costs and P&L are new screens with no supplied mockup. Main was not merged or published. The prior workflow review is retained below.
 

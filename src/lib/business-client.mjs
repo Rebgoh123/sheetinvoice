@@ -11,6 +11,7 @@ export function createBusinessController(options) {
   let records = [], scope = '', source = null, fatal = '', cacheFailed = false, busy = false;
   let catalogId = null, costId = null, pendingStock = null, pending = null, report = null, jobDraftId = null, lastInvoiceDate = null;
   const context = () => options.getConnection();
+  const externallyBusy = () => !!context().busy;
   const scopeFor = c => c.workbook || c.workbookId ? `${c.accountId || 'account'}:${c.workbook?.id || c.workbookId}` : 'local';
   const readOnly = () => scope !== 'local' && !context().workbook;
   const currentItem = id => records.find(r => r.type === 'catalog' && r.id === id);
@@ -21,25 +22,36 @@ export function createBusinessController(options) {
   const location = () => context().workbook ? `Google Sheet “${context().workbook.name}”` : 'this device';
 
   function updateDisabled() {
-    const blocked = busy || readOnly() || !!fatal;
+    const blocked = busy || externallyBusy() || readOnly() || !!fatal;
     for (const formId of ['catalog-form', 'cost-form', 'stock-form']) for (const control of $(formId).querySelectorAll('input,select,button')) control.disabled = blocked;
     for (const id of ['catalog-add', 'cost-add', 'add-job-cost', 'confirm-job', 'reverse-job', 'business-import-device']) $(id).disabled = blocked;
     for (const container of ['catalog-list', 'cost-list', 'pnl-jobs']) for (const button of $(container).querySelectorAll('button')) button.disabled = blocked;
-    $('business-confirm-save').disabled = busy || readOnly() || (!!fatal && scope !== 'local');
-    $('business-refresh').disabled = busy;
+    $('business-confirm-save').disabled = busy || externallyBusy() || readOnly() || (!!fatal && scope !== 'local');
+    $('business-confirm-save').textContent = busy ? 'Saving…' : 'Confirm';
+    $('business-confirm-cancel').disabled = busy;
+    document.querySelectorAll('[data-business-refresh]').forEach(button => { button.disabled = busy || externallyBusy() || readOnly(); });
     $('business-export').disabled = busy || !!fatal;
     $('pnl-export').disabled = busy || !!fatal;
     $('business-import-backup').disabled = busy || readOnly() || (!!fatal && scope !== 'local');
     $('catalog-track').disabled ||= $('catalog-kind').value !== 'product';
-    $('business-catalog').disabled = busy || !activeItems().length;
-    $('business-add-to-invoice').disabled = busy || !$('business-catalog').value;
+    $('catalog-cost').disabled ||= $('catalog-cost-field').hidden;
+    $('catalog-reorder').disabled ||= $('catalog-reorder-field').hidden;
+    $('stock-cost').disabled ||= $('stock-kind').value !== 'receive';
+    $('business-catalog').disabled = busy || externallyBusy() || !activeItems().length;
+    $('business-add-to-invoice').disabled = busy || externallyBusy() || !$('business-catalog').value;
   }
   function mode() {
-    const message = fatal ? `Business records unavailable: ${fatal}` : readOnly()
+    const message = busy || externallyBusy() ? context().workbook || readOnly() ? 'Working with Google Sheet records… Keep this page open.' : busy ? 'Working with device records…' : 'Working… Keep this page open.'
+      : fatal ? `Business records unavailable: ${fatal}` : readOnly()
       ? 'Cached Google Sheet records · reconnect before making changes. Reports may be out of date.'
       : context().workbook ? `Business records saved to “${context().workbook.name}”.${cacheFailed ? ' This browser could not keep an offline copy.' : ' A readable copy is cached on this device.'}`
       : 'Device-only business records · saved in this browser. Connect a Sheet to import them, and export regular backups.';
     document.querySelectorAll('[data-business-mode]').forEach(el => { el.textContent = message; });
+    document.querySelectorAll('[data-business-connect]').forEach(button => { button.hidden = !!context().workbook; });
+    $('business-backup-help').textContent = context().workbook
+      ? 'Export a backup of this Sheet’s business records. Import is available for an empty business book.'
+      : readOnly() ? 'This is a cached copy of your Sheet’s business records. Reconnect for a current backup.'
+      : 'Device records are stored only in this browser. Export regular backups. Import is available for an empty business book.';
     $('pnl-content').hidden = !!fatal;
     let local = [];
     try { local = loadBusinessBook('local'); } catch { /* The local book is separately recoverable from a backup. */ }
@@ -60,9 +72,9 @@ export function createBusinessController(options) {
     mode(); updateInvoice(); renderReport();
   }
   async function run(action, { allowRecovery = false } = {}) {
-    if (busy) return;
+    if (busy || externallyBusy()) return;
     if (readOnly() || (fatal && !allowRecovery)) { showError(new Error(fatal || 'Reconnect your Google Sheet before making changes.')); return; }
-    busy = true; $('business-error').hidden = true; options.setBusy(true); updateDisabled();
+    busy = true; $('business-error').hidden = true; feedback(''); options.setBusy(true); updateDisabled();
     try { await action(); }
     catch (error) { if (error.name === 'SheetsError') options.onCloudError(error); else showError(error); }
     finally { busy = false; options.setBusy(false); refresh(); updateDisabled(); }
@@ -276,7 +288,7 @@ export function createBusinessController(options) {
   }); });
   $('business-catalog').addEventListener('change', updateDisabled);
   $('business-add-to-invoice').addEventListener('click', () => { const item = currentItem($('business-catalog').value); if (item?.data.active) options.addItem(item); });
-  $('stock-kind').addEventListener('change', () => { const receiving = $('stock-kind').value === 'receive'; $('stock-cost-field').hidden = !receiving; $('stock-cost').required = receiving; });
+  $('stock-kind').addEventListener('change', () => { const receiving = $('stock-kind').value === 'receive'; $('stock-cost-field').hidden = !receiving; $('stock-cost').required = receiving; updateDisabled(); });
   $('stock-form').addEventListener('submit', event => { event.preventDefault(); run(async () => {
     const quantity = Number($('stock-quantity').value) * ($('stock-kind').value === 'use' ? -1 : 1);
     const input = { itemId: $('stock-item').value, date: $('stock-date').value, quantity, unitCostCents: quantity > 0 ? priceInCents($('stock-cost').value) : null, reason: $('stock-reason').value };
@@ -300,12 +312,13 @@ export function createBusinessController(options) {
   $('pnl-month').value = singaporeDate().slice(0,7); $('stock-date').value = singaporeDate(); $('stock-date').max = singaporeDate(); $('cost-date').max = singaporeDate(); $('job-date').max = singaporeDate();
   $('pnl-month').addEventListener('change', renderReport);
   $('pnl-show-reversed').addEventListener('change', renderReport);
-  $('business-refresh').addEventListener('click', () => run(async () => { await refreshFromSheet(); pendingStock = null; feedback('Business records refreshed.'); }));
+  document.querySelectorAll('[data-business-refresh]').forEach(button => button.addEventListener('click', () => run(async () => { await refreshFromSheet(); pendingStock = null; feedback('Business records refreshed.'); }, { allowRecovery: true })));
   $('confirm-job').addEventListener('click', reviewCurrent);
   $('job-date').addEventListener('change', updateInvoice);
   $('reverse-job').addEventListener('click', reverseCurrent);
   $('add-job-cost').addEventListener('click', () => openCost(null, options.getDraft()));
   $('business-confirm-cancel').addEventListener('click', () => { $('business-confirm-dialog').close(); pending = null; });
+  $('business-confirm-dialog').addEventListener('cancel', event => { if (busy) event.preventDefault(); else pending = null; });
   $('business-confirm-save').addEventListener('click', () => run(async () => { if (pending) { await pending(); pending = null; $('business-confirm-dialog').close(); render(); } }, { allowRecovery: true }));
   $('business-export').addEventListener('click', () => { download(`sheetinvoice-business-${singaporeDate()}.json`, JSON.stringify({ version: 1, records }, null, 2), 'application/json'); feedback('Business backup download started. Keep it in a safe place.'); });
   $('pnl-export').addEventListener('click', () => {

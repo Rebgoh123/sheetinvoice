@@ -1,10 +1,11 @@
 ---
 import Icon from './InvoiceIcon.astro';
+import BusinessRecordStatus from './BusinessRecordStatus.astro';
 import { COST_CATEGORIES } from '../lib/business.mjs';
 ---
 <section id="catalog-panel" class="iv-panel" role="tabpanel" aria-labelledby="catalog-tab" hidden>
   <div class="iv-title-row"><div><h1>Items &amp; stock</h1><p class="field-help">Services, products and the stock you choose to track.</p></div><button id="catalog-add" class="iv-button iv-primary" type="button"><Icon name="plus" />Add item</button></div>
-  <p class="business-mode field-help" data-business-mode role="status"></p>
+  <BusinessRecordStatus />
   <p id="business-import-hint" class="field-help" hidden>Your device-only business records are separate from this Sheet. <button id="business-import-device" class="iv-text-button" type="button">Import device records</button></p>
   <form id="catalog-form" class="business-editor" hidden>
     <h2 id="catalog-form-heading">New item</h2>
@@ -37,16 +38,16 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
         <div id="stock-cost-field"><label for="stock-cost">Purchase cost per unit (SGD)</label><input id="stock-cost" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" required /></div>
         <div><label for="stock-reason">Reason / reference</label><input id="stock-reason" maxlength="300" placeholder="Opening stock, supplier receipt or job reference" required /></div>
       </div>
-      <div class="sheet-actions"><button class="iv-button" type="submit">Record stock movement</button></div>
+      <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Record stock movement</button></div>
     </form>
     <details class="iv-notes"><summary>Stock movement history</summary><p class="field-help">Corrections use new movements. Confirmed invoice quantities are also included below.</p><ul id="stock-history" class="business-record-list" aria-label="Stock movements"></ul></details>
   </section>
-  <div class="iv-settings-clear"><p class="field-help">Device records are stored only in this browser. Export regular backups. Import is available for an empty business book.</p><div class="sheet-actions"><button id="business-export" class="iv-text-button" type="button">Export business backup</button><button id="business-import-backup" class="iv-text-button" type="button">Import backup</button><input id="business-backup-file" type="file" accept="application/json,.json" aria-label="Business backup file" hidden /></div></div>
+  <div class="iv-settings-clear"><p id="business-backup-help" class="field-help">Device records are stored only in this browser. Export regular backups. Import is available for an empty business book.</p><div class="sheet-actions"><button id="business-export" class="iv-text-button" type="button">Export business backup</button><button id="business-import-backup" class="iv-text-button" type="button">Import backup</button><input id="business-backup-file" type="file" accept="application/json,.json" aria-label="Business backup file" hidden /></div></div>
 </section>
 
 <section id="costs-panel" class="iv-panel" role="tabpanel" aria-labelledby="costs-tab" hidden>
   <div class="iv-title-row"><div><h1>Costs</h1><p class="field-help">Record job costs and operating expenses by the date incurred.</p></div><button id="cost-add" class="iv-button iv-primary" type="button"><Icon name="plus" />Add cost</button></div>
-  <p class="business-mode field-help" data-business-mode role="status"></p>
+  <BusinessRecordStatus />
   <form id="cost-form" class="business-editor" hidden>
     <h2 id="cost-form-heading">New cost</h2>
     <div class="business-form-grid">
@@ -68,8 +69,8 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
 
 <section id="reports-panel" class="iv-panel" role="tabpanel" aria-labelledby="reports-tab" hidden>
   <div class="iv-title-row"><div><h1>Monthly P&amp;L</h1><p class="field-help">Confirmed jobs and incurred costs · SGD</p></div><button id="pnl-export" class="iv-button" type="button"><Icon name="download" />Export CSV</button></div>
-  <p class="business-mode field-help" data-business-mode role="status"></p>
-  <div class="business-report-controls"><div><label for="pnl-month">Reporting month</label><input id="pnl-month" type="month" required /></div><button id="business-refresh" class="iv-text-button" type="button">Refresh records</button></div>
+  <BusinessRecordStatus />
+  <div class="business-report-controls"><div><label for="pnl-month">Reporting month</label><input id="pnl-month" type="month" required /></div></div>
   <p id="pnl-warning" class="notice" role="status" hidden></p>
   <div id="pnl-content">
     <dl class="business-profit-cards"><div><dt>Revenue</dt><dd id="pnl-revenue">S$0.00</dd></div><div><dt>Direct costs</dt><dd id="pnl-direct">S$0.00</dd></div><div><dt>Gross profit</dt><dd id="pnl-gross">S$0.00</dd></div><div><dt>Operating profit / loss</dt><dd id="pnl-profit">S$0.00</dd></div></dl>

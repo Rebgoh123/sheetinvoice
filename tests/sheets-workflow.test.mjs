@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { InvoiceSheets } from '../src/lib/invoice-sheets.mjs';
+import { BUSINESS_TAB, businessEntry, stockEntry, saleEntry, inventoryBalances, monthlyProfit } from '../src/lib/business.mjs';
+import { newInvoice, singaporeDate } from '../src/lib/invoice.mjs';
+
+// Google-shaped HTTP fixture. This exercises the real request/load/write/parser path;
+// it deliberately does not claim to replace the separately documented live OAuth run.
+function googleFixture() {
+  const id = 'qa-workbook-0001';
+  let file = null, tabs = [], dropReply = false, permissions = [{ type: 'user', role: 'owner' }];
+  const batches = [];
+  const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+  const readCells = cells => cells.map(cell => cell.userEnteredValue?.stringValue ?? cell.userEnteredValue?.numberValue ?? '');
+  async function fetcher(address, options) {
+    assert.equal(options.headers.Authorization, 'Bearer qa-only-token');
+    assert.equal(options.credentials, 'omit'); assert.equal(options.redirect, 'error');
+    const url = new URL(address), method = options.method || 'GET', body = options.body ? JSON.parse(options.body) : null;
+    if (url.origin === 'https://openidconnect.googleapis.com') return json({ sub: 'qa-account', email: 'qa@example.test', email_verified: true });
+    if (url.pathname === '/drive/v3/files' && method === 'POST') {
+      file = { id, name: body.name, mimeType: body.mimeType, trashed: false, capabilities: { canEdit: true } };
+      tabs = [{ properties: { sheetId: 0, title: 'Sheet1', gridProperties: { rowCount: 1000, columnCount: 26 } }, rows: [] }];
+      return json({ id });
+    }
+    if (url.pathname === '/drive/v3/files' && method === 'GET') return json({ files: file ? [{ id, name: file.name }] : [] });
+    if (url.pathname === `/drive/v3/files/${id}/permissions`) return json({ permissions });
+    if (url.pathname === `/drive/v3/files/${id}`) {
+      if (method === 'PATCH') Object.assign(file, body);
+      return json(file);
+    }
+    if (url.pathname === `/v4/spreadsheets/${id}`) return json({ spreadsheetId: id, properties: { title: file.name }, sheets: tabs.map(tab => ({ properties: tab.properties })) });
+    if (url.pathname === `/v4/spreadsheets/${id}/values:batchGet`) {
+      const valueRanges = url.searchParams.getAll('ranges').map(range => {
+        const match = /^'([^']+)'!A1:([A-Z])(\d+)$/.exec(range), tab = tabs.find(t => t.properties.title === match?.[1]);
+        assert.ok(tab, `Unknown range ${range}`);
+        assert.ok(match[2].charCodeAt(0) - 64 <= tab.properties.gridProperties.columnCount, `Range exceeds column count: ${range}`);
+        return { range, values: tab.rows.slice(0, Number(match[3])).map(row => row.slice(0, match[2].charCodeAt(0) - 64)) };
+      });
+      return json({ valueRanges });
+    }
+    if (url.pathname === `/v4/spreadsheets/${id}:batchUpdate` && method === 'POST') {
+      const next = structuredClone(tabs);
+      for (const request of body.requests) {
+        if (request.addSheet) {
+          assert.ok(!next.some(t => t.properties.title === request.addSheet.properties.title));
+          next.push({ properties: request.addSheet.properties, rows: [] });
+        } else if (request.updateSheetProperties) {
+          const props = request.updateSheetProperties.properties, tab = next.find(t => t.properties.sheetId === props.sheetId);
+          tab.properties = { ...tab.properties, ...props, gridProperties: { ...tab.properties.gridProperties, ...props.gridProperties } };
+        } else if (request.updateCells || request.appendCells) {
+          const write = request.updateCells || request.appendCells, tab = next.find(t => t.properties.sheetId === (write.sheetId ?? write.start.sheetId));
+          assert.ok(tab, 'Write targets an existing tab');
+          if (request.appendCells) tab.rows.push(...write.rows.map(r => readCells(r.values)));
+          else write.rows.forEach((row, i) => { const target = tab.rows[write.start.rowIndex + i] ||= []; readCells(row.values).forEach((value, col) => { target[(write.start.columnIndex || 0) + col] = value; }); });
+        } else assert.ok(request.repeatCell || request.updateDimensionProperties, 'Recognised styling request');
+      }
+      tabs = next; batches.push(structuredClone(body.requests));
+      if (dropReply) { dropReply = false; throw new TypeError('Simulated response lost after Google committed the batch'); }
+      return json({ spreadsheetId: id });
+    }
+    throw new Error(`Unexpected Google request: ${method} ${url.origin}${url.pathname}`);
+  }
+  return {
+    client: () => new InvoiceSheets({ token: 'qa-only-token', expiresAt: Date.now() + 60000, fetcher }), batches,
+    dropNextReply: () => { dropReply = true; },
+    removeTab: title => { tabs = tabs.filter(tab => tab.properties.title !== title); },
+    tab: title => tabs.find(tab => tab.properties.title === title),
+    makePublic: () => { permissions = [...permissions, { type: 'anyone', role: 'reader' }]; },
+  };
+}
+
+const date = singaporeDate(), month = date.slice(0, 7);
+const catalogue = overrides => businessEntry('catalog', { name: 'QA servicing', kind: 'service', sku: '', unit: 'job', priceCents: 8500, unitCostCents: null, trackStock: false, reorderLevel: 0, active: true, ...overrides });
+const cost = overrides => businessEntry('expense', { date, description: 'QA labour', category: 'Labour', group: 'job', amountCents: 4000, supplier: '', invoiceId: null, jobLabel: '', active: true, ...overrides });
+const draft = items => ({ ...newInvoice({ name: 'QA Services' }), number: 'QA-001', date, customer: { name: 'QA Customer', phone: '', address: '' }, items });
+const line = (item, quantity, price) => ({ description: item.data.name, catalogId: item.id, quantity: String(quantity), price });
+
+test('full Sheets HTTP workflow: catalogue, costs, draft, confirmation, reload, payment, edit and reversal', async () => {
+  const google = googleFixture(), client = google.client();
+  assert.equal((await client.user()).id, 'qa-account');
+  let wb = await client.create('QA workflow - test records', { name: 'QA Services' });
+  assert.equal((await client.list())[0].id, wb.id);
+  const service = catalogue(), product = catalogue({ name: 'QA filter', kind: 'product', unit: 'unit', priceCents: 3000, trackStock: true });
+  const untracked = catalogue({ name: 'QA kit', kind: 'product', unit: 'kit', priceCents: 2000, unitCostCents: 800 });
+  for (const entry of [service, product, untracked]) wb = (await client.saveBusiness(wb.id, entry)).workbook;
+  wb = (await client.saveBusiness(wb.id, stockEntry(wb.businessRecords, { itemId: product.id, date, quantity: 10, unitCostCents: 1200, reason: 'QA opening stock' }))).workbook;
+  assert.equal(monthlyProfit(wb.businessRecords, month).directCosts, 0);
+  const id = crypto.randomUUID(), invoice = draft([line(service, 2, '85'), line(product, 2, '30'), line(untracked, 1, '20')]);
+  for (const entry of [cost({ invoiceId: id, jobLabel: invoice.number }), cost({ description: 'QA software', category: 'Software', group: 'operating', amountCents: 1800 })]) wb = (await client.saveBusiness(wb.id, entry)).workbook;
+  const firstRevision = crypto.randomUUID();
+  wb = (await client.save(wb.id, { id, revision: firstRevision, baseRevision: null, invoice })).workbook;
+  assert.equal(monthlyProfit(wb.businessRecords, month).revenue, 0);
+  assert.equal(inventoryBalances(wb.businessRecords).get(product.id).quantity, 10);
+  invoice.notes = 'QA confirmed completion';
+  const entry = saleEntry(wb.businessRecords, { id, invoice, date }), revision = crypto.randomUUID();
+  const record = { id, revision, baseRevision: firstRevision, invoice };
+  const confirmed = await client.saveBusiness(wb.id, entry, record); wb = confirmed.workbook;
+  assert.equal(google.batches.at(-1).length, 4, 'sale and complete invoice saved in one atomic batch');
+  const batchCount = google.batches.length;
+  await client.saveBusiness(wb.id, entry, record); assert.equal(google.batches.length, batchCount, 'retry makes no duplicate writes');
+  wb = await google.client().load(wb.id);
+  assert.equal(wb.invoices.length, 1); assert.equal(wb.businessRecords.filter(r => r.type === 'sale').length, 1);
+  assert.deepEqual(inventoryBalances(wb.businessRecords).get(product.id), { quantity: 8, costCents: 9600 });
+  let report = monthlyProfit(wb.businessRecords, month);
+  assert.deepEqual([report.revenue, report.directCosts, report.grossProfit, report.operatingExpenses, report.operatingProfit], [25000, 7200, 17800, 1800, 16000]);
+  const paidRevision = crypto.randomUUID(); invoice.status = 'paid';
+  wb = (await client.save(wb.id, { id, revision: paidRevision, baseRevision: revision, customerId: confirmed.customerId, invoice }, { updateCustomer: false })).workbook;
+  assert.equal(wb.invoices[0].invoice.status, 'paid'); assert.equal(monthlyProfit(wb.businessRecords, month).operatingProfit, 16000);
+  invoice.items[1].quantity = '3';
+  const updated = saleEntry(wb.businessRecords, { id, invoice, date });
+  wb = (await client.saveBusiness(wb.id, updated, { id, revision: crypto.randomUUID(), baseRevision: paidRevision, customerId: confirmed.customerId, invoice })).workbook;
+  assert.deepEqual(inventoryBalances(wb.businessRecords).get(product.id), { quantity: 7, costCents: 8400 });
+  assert.equal(monthlyProfit(wb.businessRecords, month).operatingProfit, 17800);
+  const saved = wb.invoices[0];
+  wb = await client.deleteInvoice(wb.id, { id, revision: crypto.randomUUID(), baseRevision: saved.revision });
+  assert.equal(wb.invoices.length, 0); assert.equal(monthlyProfit(wb.businessRecords, month).revenue, 28000, 'invoice deletion does not reverse revenue');
+  wb = (await client.saveBusiness(wb.id, businessEntry('sale', { ...updated.data, active: false }, updated))).workbook;
+  assert.deepEqual(inventoryBalances(wb.businessRecords).get(product.id), { quantity: 10, costCents: 12000 });
+  report = monthlyProfit(wb.businessRecords, month);
+  assert.deepEqual([report.revenue, report.itemCosts, report.jobCosts, report.operatingExpenses, report.operatingProfit], [0, 0, 4000, 1800, -5800]);
+});
+
+test('a legacy workbook adds a five-column ledger and loads it through the normal API path', async () => {
+  const google = googleFixture(), client = google.client();
+  let wb = await client.create('Legacy QA', {}); google.removeTab(BUSINESS_TAB);
+  wb = await client.load(wb.id); assert.equal(wb.tabs[BUSINESS_TAB], undefined);
+  wb = (await client.saveBusiness(wb.id, catalogue())).workbook;
+  assert.equal(google.tab(BUSINESS_TAB).properties.gridProperties.columnCount, 5);
+  assert.equal(wb.businessRecords.length, 1); assert.equal(wb.businessWarning, '');
+});
+
+test('a lost response after a committed stock write can be retried without duplication', async () => {
+  const google = googleFixture(), client = google.client(); let wb = await client.create('Retry QA', {});
+  const product = catalogue({ kind: 'product', unit: 'unit', trackStock: true }); wb = (await client.saveBusiness(wb.id, product)).workbook;
+  const receipt = stockEntry(wb.businessRecords, { itemId: product.id, date, quantity: 10, unitCostCents: 1200, reason: 'QA receipt' });
+  google.dropNextReply(); await assert.rejects(() => client.saveBusiness(wb.id, receipt), error => error.code === 'network');
+  const batchCount = google.batches.length;
+  wb = (await client.saveBusiness(wb.id, receipt)).workbook;
+  assert.equal(google.batches.length, batchCount);
+  assert.equal(wb.businessRecords.filter(r => r.type === 'stock').length, 1);
+  assert.deepEqual(inventoryBalances(wb.businessRecords).get(product.id), { quantity: 10, costCents: 12000 });
+});
+
+test('invoice revision conflicts prevent a partial confirmation; unsuitable sharing prevents writes', async () => {
+  const google = googleFixture(), client = google.client(); let wb = await client.create('Conflict QA', {});
+  const service = catalogue(); wb = (await client.saveBusiness(wb.id, service)).workbook;
+  const id = crypto.randomUUID(), invoice = draft([line(service, 1, '85')]), firstRevision = crypto.randomUUID();
+  wb = (await client.save(wb.id, { id, revision: firstRevision, baseRevision: null, invoice })).workbook;
+  const pending = saleEntry(wb.businessRecords, { id, invoice, date });
+  await client.save(wb.id, { id, revision: crypto.randomUUID(), baseRevision: firstRevision, invoice: { ...invoice, notes: 'Changed on another device' } });
+  const batchCount = google.batches.length;
+  await assert.rejects(() => client.saveBusiness(wb.id, pending, { id, revision: crypto.randomUUID(), baseRevision: firstRevision, invoice }), error => error.code === 'conflict');
+  wb = await client.load(wb.id); assert.equal(wb.businessRecords.filter(r => r.type === 'sale').length, 0);
+  assert.equal(google.batches.length, batchCount);
+  google.makePublic();
+  await assert.rejects(() => client.saveBusiness(wb.id, catalogue({ name: 'Never saved' })), error => error.code === 'privacy');
+  assert.equal(google.batches.length, batchCount);
+});

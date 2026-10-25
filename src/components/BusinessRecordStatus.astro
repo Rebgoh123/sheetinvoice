@@ -1,0 +1,10 @@
+---
+import Icon from './InvoiceIcon.astro';
+---
+<div class="business-mode">
+  <p class="field-help" data-business-mode role="status"></p>
+  <div class="business-mode-actions">
+    <button class="iv-text-button" type="button" data-business-refresh><Icon name="reset" />Refresh records</button>
+    <button class="iv-button" type="button" data-business-connect data-connect-sheet disabled><Icon name="sheet" />Connect Google Sheet</button>
+  </div>
+</div>

@@ -611,7 +611,10 @@ function fieldErrorMessage(input) {
     if (input.classList.contains('item-description')) return 'Enter an item description.';
     if (input.classList.contains('item-quantity')) return 'Enter a quantity from 1 to 999.';
     if (input.classList.contains('item-price')) return 'Enter a unit price. Use 0 for a free item.';
-    return ({ 'customer-name': 'Enter a customer name.', 'saved-customer': 'Choose a customer.', 'seller-name': 'Enter your business name.', 'invoice-number': 'Enter an invoice number.', 'invoice-date': 'Choose an invoice date.' })[input.id] || input.validationMessage;
+    return ({ 'customer-name': 'Enter a customer name.', 'saved-customer': 'Choose a customer.', 'seller-name': 'Enter your business name.', 'invoice-number': 'Enter an invoice number.', 'invoice-date': 'Choose an invoice date.',
+      'catalog-name': 'Enter an item name.', 'catalog-unit': 'Enter a unit, such as job or unit.', 'stock-item': 'Choose a tracked product.', 'stock-date': 'Choose a movement date.',
+      'stock-quantity': 'Enter a whole quantity.', 'stock-cost': 'Enter a purchase cost. Use 0 for free stock.', 'stock-reason': 'Enter a reason or reference.',
+      'cost-description': 'Enter a cost description.', 'cost-date': 'Choose the date the cost was incurred.', 'cost-amount': 'Enter a cost amount greater than 0.' })[input.id] || input.validationMessage;
   }
   if (input.validity.rangeUnderflow) return `Enter ${input.min} or more.`;
   if (input.validity.rangeOverflow) return `Enter ${input.max} or less.`;
@@ -628,6 +631,11 @@ document.addEventListener('invalid', event => {
   while (details) { details.open = true; details = details.parentElement.closest('details'); }
   showFieldError(event.target, fieldErrorMessage(event.target));
 }, true);
+for (const id of ['catalog-form', 'stock-form', 'cost-form']) {
+  const editor = $(id);
+  for (const type of ['input', 'change']) editor.addEventListener(type, event => updateFieldError(event.target));
+  editor.addEventListener('reset', () => clearFieldErrors(editor));
+}
 document.querySelectorAll('[data-customer-mode]').forEach(button => button.addEventListener('click', () => {
   if (customerMode === button.dataset.customerMode) return;
   customerMode = button.dataset.customerMode;
@@ -758,7 +766,7 @@ function openBusinessJob(entry) {
 }
 fillBusinessForm(); fillForm(); renderSavedItems();
 businessUI = createBusinessController({
-  getConnection: () => ({ sheets, workbook, workbookId: recordWorkbookId, accountId: googleUser?.id || cacheAccountId, epoch: connectionEpoch }),
+  getConnection: () => ({ sheets, workbook, workbookId: recordWorkbookId, accountId: googleUser?.id || cacheAccountId, epoch: connectionEpoch, busy: googleBusy || generating || signatureBusy || sharing }),
   getDraft: () => ({ id: recordId, invoice, version: revision }),
   getPaymentStatus: id => workbook?.invoices.find(record => record.id === id)?.invoice.status || (recordId === id ? invoice.status : null),
   setBusy: value => { businessBusy = value; updateCloudControls(); },
