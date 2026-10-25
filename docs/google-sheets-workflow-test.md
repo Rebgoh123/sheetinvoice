@@ -44,7 +44,8 @@ All **30 automated checks pass**. Transport fault, conflict, legacy-schema and s
 ## Design and interaction checks completed
 
 - Same icon style on Invoice, History, Items, Costs and P&L.
-- Shared record-status component and refresh/reconnect actions on all three business screens.
+- One shared Google Sheet connector above all tabs; connect/reconnect, refresh, workbook selection and connection management appear there once.
+- Refresh loads the complete workbook while keeping the current tab selected. Invoice draft and record-save statuses remain beside the invoice.
 - Existing fonts, colors, field styling, spacing and primary save-button treatment retained.
 - Item/cost/stock field errors clear when corrected or reset, matching invoice validation.
 - Hidden cost inputs are disabled when switching to a service or stock usage, so hidden invalid inputs cannot block submission.

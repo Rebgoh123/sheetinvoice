@@ -5,6 +5,7 @@ import TransactionHistory from '../components/TransactionHistory.astro';
 import InvoiceSettings from '../components/InvoiceSettings.astro';
 import InvoicePreview from '../components/InvoicePreview.astro';
 import BusinessPanels from '../components/BusinessPanels.astro';
+import GoogleSheetConnection from '../components/GoogleSheetConnection.astro';
 import '../styles/invoice.css';
 const title = 'SheetInvoice';
 const canonical = Astro.site ? new URL(import.meta.env.BASE_URL, Astro.site).href : null;
@@ -32,8 +33,9 @@ const googleConfig = {
     <div class="iv-shell">
       <header class="iv-header">
         <div class="iv-brand">SheetInvoice<span>YOUR SHEET. YOUR INVOICES.</span></div>
-        <div class="iv-account"><span id="connection-status" class="iv-connection" role="status"><span aria-hidden="true"></span><span id="connection-label">Not connected</span></span><button id="settings-button" class="iv-icon-button" type="button" aria-label="Settings" aria-controls="settings-panel" aria-expanded="false"><Icon name="settings" /><span>Settings</span></button></div>
+        <div class="iv-account"><button id="settings-button" class="iv-icon-button" type="button" aria-label="Settings" aria-controls="settings-panel" aria-expanded="false"><Icon name="settings" /><span>Settings</span></button></div>
       </header>
+      <GoogleSheetConnection />
       <nav class="iv-tabs" role="tablist" aria-label="Invoices">
         <button id="invoice-tab" class="iv-tab" type="button" role="tab" aria-controls="invoice-panel" aria-selected="true"><Icon name="invoice" />Invoice</button>
         <button id="history-tab" class="iv-tab" type="button" role="tab" aria-label="Past transactions" aria-controls="history-panel" aria-selected="false"><Icon name="history" /><span class="iv-tab-full">Past transactions</span><span class="iv-tab-short" aria-hidden="true">History</span><span id="history-count" class="iv-tab-count" hidden></span></button>

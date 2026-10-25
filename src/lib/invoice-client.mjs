@@ -818,10 +818,11 @@ function updateCloudControls() {
   $('change-sheet').disabled = !workbook || cloudBusy;
   const connectLabel = restoringSession ? 'Restoring Sheet…' : googleBusy ? 'Connecting…' : recordWorkbookId ? 'Reconnect' : 'Connect Google Sheet';
   $('connect-google').textContent = connectLabel;
-  for (const button of document.querySelectorAll('[data-connect-sheet]')) {
-    button.disabled = $('connect-google').disabled;
-    button.textContent = connectLabel;
-  }
+  $('refresh-sheet').hidden = !workbook;
+  $('refresh-sheet').querySelector('span').textContent = googleBusy ? 'Working…' : 'Refresh records';
+  $('sheet-connection-toggle').textContent = workbook ? 'Manage connection' : sheets && !googleBusy ? 'Choose a Sheet' : 'Connection details';
+  $('change-sheet').hidden = !workbook;
+  $('disconnect-google').hidden = !sheets && !googleUser;
   for (const id of ['create-sheet', 'refresh-sheet', 'save-business-defaults', 'setup-saved-items', 'setup-design', 'apply-design']) $(id).disabled = cloudBusy;
   $('save-business-defaults').disabled ||= signatureBusy;
   for (const id of ['upload-signature', 'remove-signature']) $(id).disabled = imageBusy;
@@ -848,12 +849,9 @@ function updateCloudControls() {
   $('history-previous').disabled = cloudBusy || historyPage === 0;
   $('history-next').disabled = cloudBusy || historyPage >= Math.ceil(historyCount / 10) - 1;
   for (const control of [$('new-invoice'), $('history-new-invoice'), $('clear-device'), $('saved-customer'), ...document.querySelectorAll('[data-customer-mode]')]) control.disabled = draftBusy;
-  $('connection-label').textContent = workbook ? 'Sheet connected' : restoringSession ? 'Restoring Sheet…' : googleBusy ? 'Connecting…' : sheets ? 'Choose a Sheet' : recordWorkbookId ? 'Reconnect Sheet' : 'Not connected';
+  $('connection-label').textContent = workbook ? googleBusy || businessBusy ? 'Working with Google Sheet…' : 'Sheet connected' : restoringSession ? 'Restoring Sheet…' : googleBusy ? 'Connecting…' : sheets ? 'Choose a Sheet' : recordWorkbookId ? 'Reconnect Sheet' : 'Not connected';
   $('connection-status').dataset.connected = String(!!workbook);
-  $('connect-hint').hidden = !!workbook;
-  $('history-connect').hidden = !!workbook;
-  $('connect-hint-text').textContent = googleUnavailable ? 'Preview and download here. Google Sheet connection is unavailable on this website.' : recordWorkbookId ? 'Reconnect to save changes to the same Sheet. You can still preview and download.' : 'Preview and download now. Connect a Sheet to keep invoice records.';
-  $('history-connect-text').textContent = googleUnavailable ? 'Google Sheet connection is unavailable on this website.' : recordWorkbookId ? 'Reconnect to load invoice records from the same Sheet.' : 'Connect your Sheet to view saved invoice records.';
+  $('connection-summary').textContent = workbook ? workbook.name : restoringSession ? 'Reopening your saved Sheet connection…' : googleBusy ? 'Your Sheet connection is being prepared…' : googleUnavailable ? 'Google Sheet connection is unavailable on this website.' : sheets ? 'Select one Sheet for invoices, items, costs and P&L.' : recordWorkbookId ? 'Cached Sheet records · Reconnect before making changes.' : 'Device only · Connect to keep records in your Google Sheet.';
   $('history-filters').hidden = !workbook;
   renderSaveStatuses();
   businessUI?.refresh();
@@ -1083,8 +1081,8 @@ function useWorkbook(next, { businessOnly = false, render = true } = {}) {
 }
 function finishSheetConnection(next) {
   useWorkbook(next);
-  if (business.name.trim()) showView(previousView === 'history' ? 'history' : 'invoice');
-  else { showView('settings'); $('business-defaults').open = true; $('seller-name').focus(); }
+  setSheetConnectionOpen(false);
+  if (!business.name.trim()) { showView('settings'); $('business-defaults').open = true; $('seller-name').focus(); }
 }
 async function showSheetSetup() {
   const active = sheets, epoch = connectionEpoch;
@@ -1095,6 +1093,7 @@ async function showSheetSetup() {
   $('known-sheet-options').hidden = !files.length;
   $('new-sheet-options').open = false;
   $('sheet-setup').hidden = false;
+  setSheetConnectionOpen(true);
   $('google-status').textContent = `${googleUser.email} · Select your existing invoice Sheet, or create one if you’re starting fresh.`;
 }
 async function connected(token, restoring = false, interactive = false) {
@@ -1129,7 +1128,7 @@ async function connected(token, restoring = false, interactive = false) {
     if (previous) {
       const next = await active.load(previous);
       if (epoch === connectionEpoch) { if (reconnecting || (restoring && !interactive)) useWorkbook(next); else finishSheetConnection(next); }
-    } else { showView('settings', !restoring); await showSheetSetup(); }
+    } else { setSheetConnectionOpen(true); await showSheetSetup(); }
   } catch (error) {
     if (epoch === connectionEpoch) {
       if (!['expired', 'permission', 'privacy'].includes(error.code)) {
@@ -1150,9 +1149,9 @@ function restoreGoogleConnection(interactive = false) {
   return true;
 }
 function connectSheet() {
-  if (sheets) { showView('settings', false); $('sheet-setup').scrollIntoView({ block: 'nearest' }); return; }
+  if (sheets) { setSheetConnectionOpen(true); return; }
   if (googleBusy) return;
-  if (!recordWorkbookId) showView('settings', false);
+  if (!recordWorkbookId) setSheetConnectionOpen(true);
   if (restoreGoogleConnection(true)) return;
   if (!tokenClient) { if (googleLoadFailed) initializeGoogle(); return; }
   googleBusy = true; $('google-error').hidden = true; updateCloudControls();
@@ -1163,7 +1162,13 @@ function connectSheet() {
   } catch (error) { googleBusy = false; loginEpoch = null; cloudError(error); }
 }
 $('connect-google').addEventListener('click', connectSheet);
-document.querySelectorAll('[data-connect-sheet]').forEach(button => button.addEventListener('click', connectSheet));
+function setSheetConnectionOpen(open) {
+  const returnFocus = !open && $('sheet-connection-panel').contains(document.activeElement);
+  $('sheet-connection-panel').hidden = !open;
+  $('sheet-connection-toggle').setAttribute('aria-expanded', String(open));
+  if (returnFocus) $('sheet-connection-toggle').focus({ preventScroll: true });
+}
+$('sheet-connection-toggle').addEventListener('click', () => setSheetConnectionOpen($('sheet-connection-panel').hidden));
 $('disconnect-google').addEventListener('click', () => {
   if (!window.confirm('Disconnect and clear remembered drafts, defaults and all business books on this device? Export a business backup first if needed. Saved Google Sheet records are unchanged.')) return;
   disconnectAndClear();
@@ -1185,7 +1190,11 @@ $('choose-sheet').addEventListener('click', () => cloudAction(async () => {
   const next = await sheets.load(id);
   if (epoch === connectionEpoch) finishSheetConnection(next);
 }));
-$('refresh-sheet').addEventListener('click', () => cloudAction(async () => { const epoch = connectionEpoch, next = await sheets.load(workbook.id); if (epoch === connectionEpoch) useWorkbook(next); }));
+$('refresh-sheet').addEventListener('click', () => cloudAction(async () => {
+  if (!workbook) return;
+  const epoch = connectionEpoch, next = await sheets.load(workbook.id);
+  if (epoch === connectionEpoch) { useWorkbook(next); businessUI?.afterSheetRefresh(); }
+}));
 for (const [id, title] of [['setup-saved-items', SAVED_ITEMS_TAB], ['setup-design', DESIGN_TAB]]) $(id).addEventListener('click', () => cloudAction(async () => {
   if (!workbook) return;
   const epoch = connectionEpoch, next = await sheets.setupOptionalTab(workbook.id, title);

@@ -6,13 +6,15 @@ Free, open-source invoicing on phone and desktop, backed by your own private Goo
 
 ## Get started
 
-1. **Connect Google Sheet**, then select an existing SheetInvoice workbook or create a private one. Other spreadsheet layouts are not supported.
+1. Use **Connect Google Sheet** at the top, then select an existing SheetInvoice workbook or create a private one. Other spreadsheet layouts are not supported.
 2. Add your **Business details** and choose **Save & start invoicing**.
 3. Enter a customer and items, then **Save to Sheet** or **Save & preview PDF/JPG**. New invoices are unpaid. Use **Past transactions** to preview, edit, mark paid or delete saved records.
 
 You can also **Preview PDF/JPG** without connecting Google. **Draft saved on this device** means the current draft is remembered in this browser; **Invoice record saved to your Google Sheet** confirms a Sheet save. Downloading a file is separate from saving a record, and downloaded-only invoices do not appear in Past transactions.
 
 The preview groups the filename, payment status, PDF/JPG selector and labelled Share/Download actions. Sharing uses your device's available share options; downloading works without file sharing support. Open the WhatsApp section to send a message and attach the downloaded invoice file. Longer invoices produce one PDF or separate JPG pages. Enlarge the preview to read it, or open **Invoice details as text**.
+
+The shared Google Sheet bar stays above every tab. It shows the active workbook and provides **Refresh records** and **Manage connection** for opening, changing or disconnecting the Sheet. Your draft and invoice save statuses remain beside the invoice.
 
 Your draft is remembered on this device. When Google access expires, **Reconnect** reloads the same Sheet without repeating setup. Refresh restores a valid connection; browser-only access lasts up to one hour, and Google may require sign-in again.
 

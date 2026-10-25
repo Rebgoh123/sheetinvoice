@@ -4,6 +4,16 @@ Review: 2026-10-24–25. Branch: `codex/services-inventory-pnl`.
 
 final result: passed
 
+## Universal Google Sheet connector — 2026-10-25
+
+The connection controls now live once above the tab navigation. The shared bar shows the active workbook or device-only/reconnect state, with Connect/Reconnect, Refresh records and an expandable connection panel. Workbook selection, creation, opening, changing and disconnecting are available in that panel. The former invoice/history connection prompts and three business-screen connection blocks were removed. Invoice-specific draft and save statuses remain beside the invoice. Completing Sheet selection preserves the active tab unless business details are required.
+
+**Reference:** the previous 390 px business-screen capture, `google-workflow/pnl-consistent-mobile.jpg`. **Current evidence:** `google-workflow/universal-connector-mobile.jpg`, `universal-connector-desktop.png` and `universal-comparison.jpg` in the existing visualization directory. The comparison uses matching device-only demonstration data, 390 CSS px per image, cropped to the first 844 px at 1:1. The connected desktop uses the private QA workbook and intentionally shows different totals.
+
+The same fonts, icons, colors, borders and field/button treatments are retained. At 390 px all tabs and the four P&L totals remain visible, and the document has no horizontal overflow. The 320 px layout wraps connection actions without document overflow. The expandable panel uses a labelled button with `aria-expanded` and returns focus to that button when a selection closes the panel. Record/schema warnings remain visible globally even with the panel closed.
+
+**Verification:** one connector and one refresh control across Invoice, History, Items, Costs, P&L and Settings; no page-level connection controls; the active Sheet remains the same while switching tabs. Global refresh completed against the real QA Sheet while preserving P&L selection and S$250 revenue/S$160 operating profit. Connection management expands/collapses without changing views. Device-only connection details and customer draft statuses remain distinct. All 30 automated checks, production build and whitespace checks pass. Temporary viewport overrides are reset. Main remains unmerged.
+
 ## Google Sheets acceptance and consistency follow-up — 2026-10-25
 
 **Result: passed.** The real Google Sheets workflow and the updated business screens were verified on this branch. The earlier missing-OAuth test gap below is resolved for normal sign-in, private workbook creation, saves, refresh, session expiry/reconnect and round-trip loading. The full run and expected amounts are recorded in [Google Sheets workflow acceptance](docs/google-sheets-workflow-test.md). Main remains unmerged and unpublished.

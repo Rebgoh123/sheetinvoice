@@ -1,11 +1,9 @@
 ---
 import Icon from './InvoiceIcon.astro';
-import BusinessRecordStatus from './BusinessRecordStatus.astro';
 import { COST_CATEGORIES } from '../lib/business.mjs';
 ---
 <section id="catalog-panel" class="iv-panel" role="tabpanel" aria-labelledby="catalog-tab" hidden>
   <div class="iv-title-row"><div><h1>Items &amp; stock</h1><p class="field-help">Services, products and the stock you choose to track.</p></div><button id="catalog-add" class="iv-button iv-primary" type="button"><Icon name="plus" />Add item</button></div>
-  <BusinessRecordStatus />
   <p id="business-import-hint" class="field-help" hidden>Your device-only business records are separate from this Sheet. <button id="business-import-device" class="iv-text-button" type="button">Import device records</button></p>
   <form id="catalog-form" class="business-editor" hidden>
     <h2 id="catalog-form-heading">New item</h2>
@@ -47,7 +45,6 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
 
 <section id="costs-panel" class="iv-panel" role="tabpanel" aria-labelledby="costs-tab" hidden>
   <div class="iv-title-row"><div><h1>Costs</h1><p class="field-help">Record job costs and operating expenses by the date incurred.</p></div><button id="cost-add" class="iv-button iv-primary" type="button"><Icon name="plus" />Add cost</button></div>
-  <BusinessRecordStatus />
   <form id="cost-form" class="business-editor" hidden>
     <h2 id="cost-form-heading">New cost</h2>
     <div class="business-form-grid">
@@ -69,7 +66,6 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
 
 <section id="reports-panel" class="iv-panel" role="tabpanel" aria-labelledby="reports-tab" hidden>
   <div class="iv-title-row"><div><h1>Monthly P&amp;L</h1><p class="field-help">Confirmed jobs and incurred costs · SGD</p></div><button id="pnl-export" class="iv-button" type="button"><Icon name="download" />Export CSV</button></div>
-  <BusinessRecordStatus />
   <div class="business-report-controls"><div><label for="pnl-month">Reporting month</label><input id="pnl-month" type="month" required /></div></div>
   <p id="pnl-warning" class="notice" role="status" hidden></p>
   <div id="pnl-content">

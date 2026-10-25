@@ -3,7 +3,6 @@ import Icon from './InvoiceIcon.astro';
 ---
 <section id="history-panel" class="iv-panel" role="tabpanel" aria-labelledby="history-tab" hidden>
   <div class="iv-title-row"><h1>Past transactions</h1><button id="history-new-invoice" class="iv-button iv-primary" type="button"><Icon name="plus" />New invoice</button></div>
-  <div id="history-connect" class="connect-hint"><span id="history-connect-text">Connect your Sheet to view saved invoice records.</span><button class="iv-button iv-primary" type="button" data-connect-sheet disabled>Connect Google Sheet</button></div>
   <p class="field-help iv-history-help">Only invoices saved to your Google Sheet appear here. PDF and JPG downloads stay on your device.</p>
   <button id="history-resume-draft" class="iv-text-button" type="button" hidden>Return to draft</button>
   <div id="history-filters" class="iv-history-filters" hidden>

@@ -29,7 +29,6 @@ export function createBusinessController(options) {
     $('business-confirm-save').disabled = busy || externallyBusy() || readOnly() || (!!fatal && scope !== 'local');
     $('business-confirm-save').textContent = busy ? 'Saving…' : 'Confirm';
     $('business-confirm-cancel').disabled = busy;
-    document.querySelectorAll('[data-business-refresh]').forEach(button => { button.disabled = busy || externallyBusy() || readOnly(); });
     $('business-export').disabled = busy || !!fatal;
     $('pnl-export').disabled = busy || !!fatal;
     $('business-import-backup').disabled = busy || readOnly() || (!!fatal && scope !== 'local');
@@ -47,7 +46,8 @@ export function createBusinessController(options) {
       : context().workbook ? `Business records saved to “${context().workbook.name}”.${cacheFailed ? ' This browser could not keep an offline copy.' : ' A readable copy is cached on this device.'}`
       : 'Device-only business records · saved in this browser. Connect a Sheet to import them, and export regular backups.';
     document.querySelectorAll('[data-business-mode]').forEach(el => { el.textContent = message; });
-    document.querySelectorAll('[data-business-connect]').forEach(button => { button.hidden = !!context().workbook; });
+    $('business-record-warning').hidden = !fatal && !cacheFailed;
+    $('business-record-warning').textContent = fatal ? `Business records unavailable: ${fatal}` : cacheFailed ? 'Your Sheet records are available, but this browser could not keep an offline copy.' : '';
     $('business-backup-help').textContent = context().workbook
       ? 'Export a backup of this Sheet’s business records. Import is available for an empty business book.'
       : readOnly() ? 'This is a cached copy of your Sheet’s business records. Reconnect for a current backup.'
@@ -312,7 +312,6 @@ export function createBusinessController(options) {
   $('pnl-month').value = singaporeDate().slice(0,7); $('stock-date').value = singaporeDate(); $('stock-date').max = singaporeDate(); $('cost-date').max = singaporeDate(); $('job-date').max = singaporeDate();
   $('pnl-month').addEventListener('change', renderReport);
   $('pnl-show-reversed').addEventListener('change', renderReport);
-  document.querySelectorAll('[data-business-refresh]').forEach(button => button.addEventListener('click', () => run(async () => { await refreshFromSheet(); pendingStock = null; feedback('Business records refreshed.'); }, { allowRecovery: true })));
   $('confirm-job').addEventListener('click', reviewCurrent);
   $('job-date').addEventListener('change', updateInvoice);
   $('reverse-job').addEventListener('click', reverseCurrent);
@@ -351,5 +350,5 @@ export function createBusinessController(options) {
     scope = ''; source = null; refresh(true);
   }
   refresh(true);
-  return { refresh, reset, updateInvoice, records: () => records, item: currentItem };
+  return { refresh, reset, updateInvoice, afterSheetRefresh: () => { pendingStock = null; }, records: () => records, item: currentItem };
 }
