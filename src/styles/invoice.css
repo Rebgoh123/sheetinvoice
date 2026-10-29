@@ -342,3 +342,9 @@ body { margin:0; }
 .invoice-app #feature-settings:focus { outline:none; }
 .invoice-app #catalog-more { margin-top:16px; }
 .invoice-app #catalog-more .business-form-grid { margin-top:12px; }
+/* Line notes under the description make rows taller; keep qty, price and amount level with the description field. */
+@container (min-width:651px) {
+  .invoice-app .iv-item { align-items:start; }
+  .invoice-app .iv-item .line-total { display:flex; align-items:center; justify-content:flex-end; min-height:43px; }
+  .invoice-app .iv-item .iv-remove { min-height:43px; }
+}
