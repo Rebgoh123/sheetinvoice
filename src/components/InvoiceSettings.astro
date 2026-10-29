@@ -43,6 +43,12 @@ import { SELLER_FIELDS, WHATSAPP_FIELDS } from '../lib/invoice.mjs';
     <p id="design-warning" class="notice" role="status" hidden></p>
     <button id="apply-design" class="iv-text-button" type="button" hidden>Apply design to current invoice</button><p id="design-status" class="field-help" role="status"></p>
   </details>
+  <section id="feature-settings" class="iv-setting-section" aria-labelledby="features-heading" tabindex="-1">
+    <h2 id="features-heading">Optional tools</h2>
+    <p class="field-help">Turn on extra tools when you need them. Turning one off only hides it; your records stay saved.</p>
+    <label class="iv-paid-check iv-feature-option"><input id="feature-catalog" type="checkbox" /><span><strong>Services &amp; products</strong><span class="field-help">Save what you sell and tap to add it to invoices. Products can track stock.</span></span></label>
+    <label class="iv-paid-check iv-feature-option"><input id="feature-pnl" type="checkbox" /><span><strong>Costs &amp; profit</strong><span class="field-help">Confirm jobs, record costs and see a monthly profit and loss.</span></span></label>
+  </section>
   <details id="business-backup" class="iv-setting-section iv-settings-details" aria-labelledby="business-backup-heading">
     <summary><h2 id="business-backup-heading">Business records backup</h2></summary>
     <p id="business-backup-help" class="field-help">Device records are stored only in this browser. Export regular backups. Import is available for an empty business book.</p>

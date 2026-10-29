@@ -334,3 +334,11 @@ body { margin:0; }
 .invoice-app .business-stock-dialog { max-width:560px; }
 .invoice-app .business-stock-dialog .iv-title-row h2 { margin:0; }
 .invoice-app .business-stock-dialog #stock-error { margin:12px 0; }
+.invoice-app .iv-tablist { display:contents; }
+.invoice-app .iv-tab-more { margin-left:auto; color:var(--iv-accent); }
+.invoice-app .iv-feature-option { align-items:flex-start; margin-top:14px; white-space:normal; }
+.invoice-app .iv-feature-option>span { display:flex; flex-direction:column; gap:2px; }
+.invoice-app .iv-feature-option .field-help { margin:0; font-weight:400; }
+.invoice-app #feature-settings:focus { outline:none; }
+.invoice-app #catalog-more { margin-top:16px; }
+.invoice-app #catalog-more .business-form-grid { margin-top:12px; }

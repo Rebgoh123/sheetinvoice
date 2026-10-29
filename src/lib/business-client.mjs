@@ -188,9 +188,10 @@ export function createBusinessController(options) {
   function openCatalog(entry = null) {
     catalogId = entry?.id || crypto.randomUUID();
     $('catalog-form').reset(); $('catalog-form').hidden = false;
-    $('catalog-form-heading').textContent = entry ? 'Edit item' : 'New item';
+    $('catalog-form-heading').textContent = entry ? 'Edit' : 'New service or product';
     const d = entry?.data || { name: '', kind: 'service', sku: '', unit: 'job', priceCents: null, unitCostCents: null, trackStock: false, reorderLevel: 0 };
     for (const [id, value] of Object.entries({ 'catalog-name': d.name, 'catalog-kind': d.kind, 'catalog-sku': d.sku, 'catalog-unit': d.unit, 'catalog-price': moneyInput(d.priceCents), 'catalog-cost': moneyInput(d.unitCostCents), 'catalog-reorder': d.reorderLevel })) $(id).value = value;
+    $('catalog-more').open = !!entry && (d.kind !== 'service' || !!d.sku || d.unit !== 'job');
     $('catalog-track').checked = d.trackStock; catalogFields(); $('catalog-name').focus();
   }
   function renderJobOptions() {
@@ -310,6 +311,8 @@ export function createBusinessController(options) {
     const url = URL.createObjectURL(new Blob([value], { type })); const link = node('a'); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   $('catalog-add').addEventListener('click', () => openCatalog());
+  // Unit lives under More options; open it so the browser can point at a missing value.
+  $('catalog-form').addEventListener('invalid', event => { if ($('catalog-more').contains(event.target)) $('catalog-more').open = true; }, true);
   $('catalog-cancel').addEventListener('click', () => { $('catalog-form').hidden = true; });
   $('catalog-kind').addEventListener('change', () => { $('catalog-unit').value = $('catalog-kind').value === 'service' ? 'job' : 'unit'; catalogFields(); });
   $('catalog-track').addEventListener('change', catalogFields);
@@ -392,5 +395,15 @@ export function createBusinessController(options) {
     scope = ''; source = null; refresh(true);
   }
   refresh(true);
-  return { refresh, reset, updateInvoice, afterSheetRefresh: () => { pendingStock = null; }, records: () => records, item: currentItem };
+  function saveLine(line, onSaved) {
+    return run(async () => {
+      const name = line.description.trim().slice(0, 120), price = line.price.trim() ? priceInCents(line.price) : null;
+      const existing = activeItems().find(r => r.data.name.trim().toLowerCase() === name.toLowerCase());
+      const entry = existing || businessEntry('catalog', { name, kind: 'service', sku: '', unit: 'job', priceCents: price, unitCostCents: null, trackStock: false, reorderLevel: 0, active: true });
+      if (!existing) await commit(entry);
+      onSaved(entry);
+      feedback(existing ? `${existing.data.name} was already saved. This line now uses it.` : `${name} saved. Tap it under Services & products on your next invoice.`);
+    });
+  }
+  return { refresh, reset, updateInvoice, saveLine, afterSheetRefresh: () => { pendingStock = null; }, records: () => records, item: currentItem };
 }

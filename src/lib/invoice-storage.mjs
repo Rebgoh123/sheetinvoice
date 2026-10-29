@@ -5,6 +5,8 @@ const KEY = 'sheetinvoice-device-v1';
 const SESSION_KEY = 'sheetinvoice-google-tab-v1';
 const MAX_SESSION_MS = 60 * 60 * 1000;
 export const FORGET_KEY = 'sheetinvoice-forget-v1';
+const FEATURES_KEY = 'sheetinvoice-features-v1';
+export const OPTIONAL_FEATURES = ['catalog', 'pnl'];
 const uuid = value => typeof value === 'string' && /^[a-f0-9-]{36}$/i.test(value);
 const fileId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{10,200}$/.test(value);
 
@@ -74,12 +76,24 @@ export function saveDevice(value, storage) {
     return true;
   } catch { return false; }
 }
+// Unset features are absent so the app can turn them on for people who already use them.
+export function loadFeatures(storage) {
+  try {
+    storage ??= globalThis.localStorage;
+    const saved = JSON.parse(storage.getItem(FEATURES_KEY) || '{}');
+    return Object.fromEntries(OPTIONAL_FEATURES.filter(name => typeof saved?.[name] === 'boolean').map(name => [name, saved[name]]));
+  } catch { return {}; }
+}
+export function saveFeatures(features, storage) {
+  try { (storage ?? globalThis.localStorage).setItem(FEATURES_KEY, JSON.stringify(features)); return true; } catch { return false; }
+}
+
 export function forgetDevice(storage, broadcast = true) {
   const sessionCleared = clearGoogleSession();
   try {
     storage ??= globalThis.localStorage;
     const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
-    for (const key of keys) if (key === KEY || key?.startsWith('sheetinvoice-sheet-')) storage.removeItem(key);
+    for (const key of keys) if (key === KEY || key === FEATURES_KEY || key?.startsWith('sheetinvoice-sheet-')) storage.removeItem(key);
     if (broadcast) storage.setItem(FORGET_KEY, crypto.randomUUID());
     return sessionCleared;
   } catch { return false; }

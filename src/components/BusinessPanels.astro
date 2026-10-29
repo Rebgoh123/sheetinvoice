@@ -10,16 +10,20 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
     <h2 id="catalog-form-heading">New service or product</h2>
     <div class="business-form-grid">
       <div><label for="catalog-name">Name</label><input id="catalog-name" maxlength="120" required /></div>
-      <div><label for="catalog-kind">Type</label><select id="catalog-kind"><option value="service">Service</option><option value="product">Product</option></select></div>
-      <div><label for="catalog-sku">Code / SKU (optional)</label><input id="catalog-sku" maxlength="40" /></div>
-      <div><label for="catalog-unit">Unit</label><input id="catalog-unit" maxlength="30" value="job" required /></div>
-      <div><label for="catalog-price">Selling price (SGD, optional)</label><input id="catalog-price" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" placeholder="Enter on each invoice" /></div>
-      <div id="catalog-cost-field" hidden><label for="catalog-cost">Unit cost (SGD, optional)</label><input id="catalog-cost" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" placeholder="Internal cost" /></div>
+      <div><label for="catalog-price">Price (SGD, optional)</label><input id="catalog-price" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" placeholder="Enter on each invoice" /></div>
     </div>
-    <label class="iv-paid-check business-stock-check"><input id="catalog-track" type="checkbox" />Track stock for this product</label>
-    <p id="catalog-stock-help" class="field-help">Services do not consume stock. Record optional labour or materials under Costs.</p>
-    <div id="catalog-reorder-field" class="iv-field" hidden><label for="catalog-reorder">Low-stock threshold</label><input id="catalog-reorder" type="number" min="0" max="1000000" step="1" value="0" /></div>
-    <p class="field-help">Internal costs never appear on the customer’s invoice. For tracked products, record purchase cost with Receive / use stock after saving.</p>
+    <details id="catalog-more" class="iv-notes"><summary>More options</summary>
+      <div class="business-form-grid">
+        <div><label for="catalog-kind">Type</label><select id="catalog-kind"><option value="service">Service</option><option value="product">Product</option></select></div>
+        <div><label for="catalog-unit">Unit</label><input id="catalog-unit" maxlength="30" value="job" required /></div>
+        <div><label for="catalog-sku">Code / SKU (optional)</label><input id="catalog-sku" maxlength="40" /></div>
+        <div id="catalog-cost-field" hidden><label for="catalog-cost">Unit cost (SGD, optional)</label><input id="catalog-cost" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" placeholder="Internal cost" /></div>
+      </div>
+      <label class="iv-paid-check business-stock-check"><input id="catalog-track" type="checkbox" />Track stock for this product</label>
+      <p id="catalog-stock-help" class="field-help">Services do not consume stock. Record optional labour or materials under Costs.</p>
+      <div id="catalog-reorder-field" class="iv-field" hidden><label for="catalog-reorder">Low-stock threshold</label><input id="catalog-reorder" type="number" min="0" max="1000000" step="1" value="0" /></div>
+      <p class="field-help">Internal costs never appear on the customer’s invoice. For tracked products, record purchase cost with Receive / use stock after saving.</p>
+    </details>
     <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Save</button><button id="catalog-cancel" class="iv-text-button" type="button">Cancel</button></div>
   </form>
   <div class="business-list-heading"><h2>Saved services &amp; products</h2><label class="iv-paid-check"><input id="catalog-show-archived" type="checkbox" />Show archived</label></div>

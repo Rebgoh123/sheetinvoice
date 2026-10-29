@@ -7,7 +7,7 @@ import { InvoiceSheets, DESIGN_TAB } from './invoice-sheets.mjs';
 import { normalizeDesign } from './invoice-design.mjs';
 import { prepareSignatureImage } from './invoice-signature.mjs';
 import { prepareGoogle, preparePicker, chooseSheet } from './invoice-google.mjs';
-import { loadDevice, saveDevice, forgetDevice, FORGET_KEY, loadGoogleSession, saveGoogleSession, clearGoogleSession } from './invoice-storage.mjs';
+import { loadDevice, saveDevice, forgetDevice, FORGET_KEY, loadGoogleSession, saveGoogleSession, clearGoogleSession, loadFeatures, saveFeatures, OPTIONAL_FEATURES } from './invoice-storage.mjs';
 import { draftSaveStatus, invoiceSheetStatus, invoiceSaveHelp, exportSheetStatus, businessSaveStatus } from './invoice-status.mjs';
 import { createBusinessController } from './business-client.mjs';
 import { clearBusinessBooks } from './business-storage.mjs';
@@ -35,6 +35,7 @@ let businessUI = null, businessBusy = false;
 let recordId = remembered?.recordId || crypto.randomUUID(), recordRevision = remembered?.recordRevision || crypto.randomUUID(), customerId = remembered?.customerId || null, recordWorkbookId = remembered?.workbookId || null;
 let recordWorkbookName = remembered?.workbookName || '';
 let baseRevision = remembered?.baseRevision || null, historyPage = 0, historyCount = 0;
+let features = loadFeatures();
 let activeView = 'invoice', previousView = 'invoice', customerMode = 'new', historyStatus = 'all';
 const paymentRetries = new Map(), deletionRetries = new Map();
 let pendingDeletion = null, lastDeleted = null;
@@ -373,6 +374,7 @@ function renderItems(focusIndex) {
       info.querySelector('span').textContent = linked ? `${linked.data.kind === 'service' ? 'Service' : 'Product'} · ${linked.data.name}${linked.data.trackStock ? ' · stock tracked' : ''}` : 'Linked catalog item';
       info.querySelector('button').addEventListener('click', () => { readForm(); delete invoice.items[index].catalogId; renderItems(index); changed(); });
     }
+    row.querySelector('.save-line').addEventListener('click', () => saveLine(index));
     remove.disabled = invoice.items.length === 1;
     remove.setAttribute("aria-label", `Remove item ${index + 1}`);
     remove.addEventListener("click", () => {
@@ -389,6 +391,27 @@ function updateTotals() {
     $('items').children[index].querySelector('.line-total strong').textContent = total === null ? '—' : formatMoney(total);
   });
   $('action-total').textContent = formatMoney(invoiceTotal(invoice));
+  updateSaveLines();
+}
+function updateSaveLines() {
+  invoice.items.forEach((item, index) => {
+    const row = $('items').children[index]; if (!row) return;
+    row.querySelector('.item-save-line').hidden = !businessUI || !!item.catalogId || !item.description.trim();
+    row.querySelector('.save-line').disabled = businessBusy || googleBusy || generating;
+  });
+}
+// Saving a typed line builds the services list without leaving the invoice.
+function saveLine(index) {
+  if (businessBusy || googleBusy || generating) return;
+  readForm();
+  const line = invoice.items[index];
+  if (!line?.description.trim() || line.catalogId) return;
+  if (!featureOn('catalog')) { features = { ...features, catalog: true }; saveFeatures(features); }
+  businessUI.saveLine(line, entry => {
+    readForm();
+    const current = invoice.items[index];
+    if (current && !current.catalogId && current.description.trim() === line.description.trim()) { current.catalogId = entry.id; renderItems(); changed(); }
+  });
 }
 function isBlankItem(item) { return !item.description.trim() && !item.price.trim() && item.quantity === '1'; }
 function renderOptionalTab(title, prefix, sectionId, warning) {
@@ -531,11 +554,31 @@ async function refreshExport(format = generated?.format) {
   }
 }
 for (const name of ['invoice', 'history', 'catalog', 'costs', 'reports']) $(`${name}-tab`).addEventListener('click', () => showView(name));
-document.querySelectorAll('[role=tab]').forEach((tab, index, tabs) => tab.addEventListener('keydown', event => {
+document.querySelectorAll('[role=tab]').forEach(tab => tab.addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  const tabs = [...document.querySelectorAll('[role=tab]')].filter(item => !item.hidden), index = tabs.indexOf(tab);
   event.preventDefault(); const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
   tabs[next].click(); tabs[next].focus();
 }));
+// Invoicing is always on; catalog and costs/P&L tools appear once chosen or once their records exist.
+function featureOn(name) {
+  if (typeof features[name] === 'boolean') return features[name];
+  return !!businessUI?.records().some(r => name === 'catalog' ? r.type === 'catalog' : r.type === 'sale' || r.type === 'expense');
+}
+function applyFeatures() {
+  const catalog = featureOn('catalog'), pnl = featureOn('pnl');
+  $('catalog-tab').hidden = !catalog; $('costs-tab').hidden = !pnl; $('reports-tab').hidden = !pnl;
+  // Tracked stock is issued by confirming a job, so keep confirmation available for stock users too.
+  const tracked = !!businessUI?.records().some(r => r.type === 'catalog' && r.data.active && r.data.trackStock);
+  $('quick-items').hidden = !catalog; $('job-details').hidden = !pnl && !(catalog && tracked); $('add-job-cost').hidden = !pnl;
+  $('feature-catalog').checked = catalog; $('feature-pnl').checked = pnl;
+  $('more-features').hidden = catalog && pnl; $('business-backup').hidden = !catalog && !pnl;
+  const off = view => (view === 'catalog' && !catalog) || (['costs', 'reports'].includes(view) && !pnl);
+  if (off(previousView)) { previousView = 'invoice'; $('settings-done').firstChild.textContent = 'Back to invoice'; }
+  if (off(activeView)) showView('invoice', false);
+}
+for (const name of OPTIONAL_FEATURES) $(`feature-${name}`).addEventListener('change', event => { features = { ...features, [name]: event.target.checked }; saveFeatures(features); applyFeatures(); });
+$('more-features').addEventListener('click', () => { showView('settings'); $('feature-settings').focus(); });
 $('settings-button').addEventListener('click', () => activeView === 'settings' ? finishSettings() : showView('settings'));
 $('settings-done').addEventListener('click', finishSettings);
 function clearFieldError(input) {
@@ -734,10 +777,10 @@ businessUI = createBusinessController({
     persist();
   },
 });
-renderItems(); updateTotals(); $("invoice-app").hidden = false; persist();
+renderItems(); updateTotals(); applyFeatures(); $("invoice-app").hidden = false; persist();
 
 function resetWorkingData() {
-  editReturnRecord = null; resetUndo = null;
+  editReturnRecord = null; resetUndo = null; features = loadFeatures();
   exportFormat = 'pdf'; $('export-format').value = exportFormat;
   cachedDesign = normalizeDesign(); cacheAccountId = null; recordWorkbookId = null; recordWorkbookName = '';
   business = normalizeSeller(); numberStart = ''; profileDirty = false; fillBusinessForm();
@@ -806,7 +849,7 @@ function updateCloudControls() {
   $('connection-summary').textContent = workbook ? workbook.name : restoringSession ? 'Reopening your saved Sheet connection…' : googleBusy ? 'Your Sheet connection is being prepared…' : googleUnavailable ? 'Google Sheet connection is unavailable on this website.' : sheets ? 'Select one Sheet for invoices, items, costs and P&L.' : recordWorkbookId ? `${recordWorkbookName ? `${recordWorkbookName} · ` : ''}Cached records · Reconnect before making changes.` : 'Device only · Connect to keep records in your Google Sheet.';
   $('history-filters').hidden = !workbook;
   renderSaveStatuses();
-  businessUI?.refresh();
+  businessUI?.refresh(); applyFeatures(); updateSaveLines();
 }
 function cloudError(error, { quiet = false, focus = true } = {}) {
   $('google-error').textContent = error.message || 'Google could not finish this action. Your draft is still here.';

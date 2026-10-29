@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadDevice, saveDevice } from '../src/lib/invoice-storage.mjs';
+import { loadDevice, saveDevice, loadFeatures, saveFeatures, forgetDevice } from '../src/lib/invoice-storage.mjs';
 import { newInvoice } from '../src/lib/invoice.mjs';
 
 const storage = () => {
@@ -29,4 +29,19 @@ test('a cached Sheet name is ignored without a valid account and workbook; older
   }
   saveDevice({ invoice, accountId: 'qa-account', workbookId: 'qa-workbook-A' }, store);
   assert.equal(loadDevice(store).workbookName, '');
+});
+
+test('optional tool choices are remembered, ignore junk and are cleared with device data', () => {
+  const store = storage();
+  assert.deepEqual(loadFeatures(store), {});
+  assert.equal(saveFeatures({ catalog: true, pnl: false }, store), true);
+  assert.deepEqual(loadFeatures(store), { catalog: true, pnl: false });
+  store.setItem('sheetinvoice-features-v1', JSON.stringify({ catalog: 'yes', other: true }));
+  assert.deepEqual(loadFeatures(store), {});
+  store.setItem('sheetinvoice-features-v1', '{broken');
+  assert.deepEqual(loadFeatures(store), {});
+  saveFeatures({ catalog: true }, store);
+  const keyed = { ...store, get length() { return 1; }, key: () => 'sheetinvoice-features-v1' };
+  forgetDevice(keyed, false);
+  assert.deepEqual(loadFeatures(store), {});
 });
