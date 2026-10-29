@@ -24,10 +24,10 @@ Your draft is remembered on this device. When Google access expires, **Reconnect
 
 This work is on `codex/services-inventory-pnl` for review. It has not been merged or published.
 
-1. In **Items**, create a **Service** or **Product**. Services do not use inventory. Products can optionally track stock; untracked products can have an internal unit cost. Existing Saved items tags and custom invoice lines continue to work as services.
+1. In **Services & products**, create a **Service** or **Product**. Services do not use inventory. Products can optionally track stock; untracked products can have an internal unit cost. Typed invoice lines count as services. Workbooks with an older **Saved items** tab show a one-time prompt to add those rows as services.
 2. For tracked products, **Receive stock** with quantity, purchase cost per unit and a reference. Use this for opening stock too. **Stock used / lost** records material usage or write-offs at the moving weighted-average cost. Enter stock transactions in date order; backdated movements that would change earlier costing are rejected.
-3. Add catalogue items to an invoice. Under **Stock, job costs & P&L**, choose the date the sale/job was earned and **Confirm sale / job**. Review the revenue and stock issues before confirming. Saving, previewing, downloading and marking paid do not confirm a job.
-4. In **Costs**, record incurred direct job costs (optionally linked to a job) or operating expenses. Edit, remove and restore costs as needed. Record tracked stock purchases in Items rather than expensing them again here.
+3. Tap saved services and products on the invoice to add them (tap again for one more). Under **Stock, job costs & P&L**, choose the date the sale/job was earned and **Confirm sale / job**. Review the revenue and stock issues before confirming. Saving, previewing, downloading and marking paid do not confirm a job.
+4. In **Costs**, record incurred direct job costs (optionally linked to a job) or operating expenses. Edit, remove and restore costs as needed. Record tracked stock purchases in Services & products rather than expensing them again here.
 5. **P&L** shows monthly revenue, direct costs, gross profit, operating expenses and operating profit/loss, plus confirmed jobs, cost categories and CSV export. Revenue follows confirmed earned dates, including unpaid invoices; costs follow incurred dates. It is an SGD management report before tax and financing costs, with no automatic tax, interest or depreciation calculation.
 
 Confirmations have stable IDs: retrying or updating one does not create a second sale. Updating quantities adjusts the stock difference; existing cost snapshots stay frozen and extra units use the current inventory average. **Reverse confirmation** removes the sale from P&L and restores its stock at the original cost. Use it only when goods are actually back on hand. Separately incurred job costs remain. Deleting an invoice does not silently reverse a confirmed job.
@@ -44,17 +44,17 @@ Use one operator at a time for stock. Google Sheets offers no atomic compare-and
 
 ## Customise
 
-Each workbook has its own settings. Keep tab names, column headings, setting keys and the `schema` row intact. After editing saved items or design directly in Sheets, choose **Refresh records**.
+Each workbook has its own settings. Keep tab names, column headings, setting keys and the `schema` row intact. After editing design directly in Sheets, choose **Refresh records**.
 
 | What | Where |
 | --- | --- |
 | Business name, contact/registration labels, payment details and review link | **Settings → Business details**, or the Sheet's **Settings** tab |
 | Starting invoice number, e.g. `INV-0001` | **Business details → More business details → Start invoice numbers at**. Keep Sheet values as plain text for leading zeros. |
-| Reusable item tags | **Saved items** tab: Description, Quantity, Unit price (SGD). Blank quantity means 1; prices can be left blank. |
+| Reusable services and products | **Services & products** tab in the app. Stored in the Sheet's **Business ledger** tab. |
 | Colours and alignment | **Invoice design** tab: dark `#RRGGBB` colours and `left`, `center` or `right` alignment |
 | Signature | **More business details**: initials/name or upload a PNG, JPG or WebP. Images are resized locally and stored in your Sheet; pasted Sheet-cell pictures are not imported. |
 
-Previews automatically use the latest business details, labels and signature from the Sheet. Unsaved Business details edits take precedence. Saved invoices retain their design; **Apply design to current invoice**, then save, to restyle one. Older workbooks can add Saved items and Invoice design tabs through Settings.
+Previews automatically use the latest business details, labels and signature from the Sheet. Unsaved Business details edits take precedence. Saved invoices retain their design; **Apply design to current invoice**, then save, to restyle one. Older workbooks can add an Invoice design tab through Settings.
 
 Write a complete **WhatsApp message template** in Business details, using the field buttons or placeholders:
 
@@ -114,10 +114,10 @@ The default address is `https://OWNER.github.io/REPOSITORY/`. Override `PUBLIC_S
 
 **The app reads and saves your chosen Sheet directly from your browser. No application backend receives or stores records or generated files.** Keep the Sheet Restricted, shared only with individual Editors; public, published, domain and group sharing are refused.
 
-- Device storage remembers the current draft, business defaults, design, saved items, account/Sheet identifiers and business books (including confirmed job/customer snapshots, stock values and costs). Anyone using the same browser profile can see this data. A short-lived access token uses tab session storage, readable by scripts on the same website origin. The full Google invoice history and generated files remain in memory.
+- Device storage remembers the current draft, business defaults, design, account/Sheet identifiers and business books (including confirmed job/customer snapshots, stock values and costs). Anyone using the same browser profile can see this data. A short-lived access token uses tab session storage, readable by scripts on the same website origin. The full Google invoice history and generated files remain in memory.
 - **Disconnect** or **Clear this device’s data** removes remembered data without deleting saved Sheet records. Device storage is not a backup. Deleting a transaction adds a deletion revision; earlier Sheet rows remain for recovery and numbering.
 - No analytics, ads or paid tier. Google receives API traffic; the static host may log ordinary page requests. See the [full privacy notice](https://rebgoh123.github.io/sheetinvoice/privacy/); forks should update it for their deployment.
-- SGD and Singapore date/phone defaults; up to 40 invoice items and 100 saved items. No tax, deposits or discounts. Archive to a new workbook before 10,000 rows per tab.
+- SGD and Singapore date/phone defaults; up to 40 invoice lines; 100 rows are read from an older Saved items tab. No tax, deposits or discounts. Archive to a new workbook before 10,000 rows per tab.
 - Invoice numbering is not reserved across devices. Conflict checks protect saved revisions, but avoid editing the same invoice simultaneously; customer updates are last-write-wins.
 
 ## Source guide

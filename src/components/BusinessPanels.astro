@@ -3,14 +3,15 @@ import Icon from './InvoiceIcon.astro';
 import { COST_CATEGORIES } from '../lib/business.mjs';
 ---
 <section id="catalog-panel" class="iv-panel" role="tabpanel" aria-labelledby="catalog-tab" hidden>
-  <div class="iv-title-row"><div><h1>Items &amp; stock</h1><p class="field-help">Services, products and the stock you choose to track.</p></div><button id="catalog-add" class="iv-button iv-primary" type="button"><Icon name="plus" />Add item</button></div>
+  <div class="iv-title-row"><div><h1>Services &amp; products</h1><p class="field-help">Save what you sell once, then tap it on any invoice. Products can optionally track stock.</p></div><button id="catalog-add" class="iv-button iv-primary" type="button"><Icon name="plus" />Add service or product</button></div>
+  <p id="legacy-items-hint" class="notice" role="status" hidden><span id="legacy-items-text"></span> <button id="legacy-items-import" class="iv-text-button" type="button">Add them as services</button></p>
   <p id="business-import-hint" class="field-help" hidden>Your device-only business records are separate from this Sheet. <button id="business-import-device" class="iv-text-button" type="button">Import device records</button></p>
   <form id="catalog-form" class="business-editor" hidden>
-    <h2 id="catalog-form-heading">New item</h2>
+    <h2 id="catalog-form-heading">New service or product</h2>
     <div class="business-form-grid">
-      <div><label for="catalog-name">Item name</label><input id="catalog-name" maxlength="120" required /></div>
-      <div><label for="catalog-kind">Item type</label><select id="catalog-kind"><option value="service">Service</option><option value="product">Product</option></select></div>
-      <div><label for="catalog-sku">Item code / SKU (optional)</label><input id="catalog-sku" maxlength="40" /></div>
+      <div><label for="catalog-name">Name</label><input id="catalog-name" maxlength="120" required /></div>
+      <div><label for="catalog-kind">Type</label><select id="catalog-kind"><option value="service">Service</option><option value="product">Product</option></select></div>
+      <div><label for="catalog-sku">Code / SKU (optional)</label><input id="catalog-sku" maxlength="40" /></div>
       <div><label for="catalog-unit">Unit</label><input id="catalog-unit" maxlength="30" value="job" required /></div>
       <div><label for="catalog-price">Selling price (SGD, optional)</label><input id="catalog-price" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" placeholder="Enter on each invoice" /></div>
       <div id="catalog-cost-field" hidden><label for="catalog-cost">Unit cost (SGD, optional)</label><input id="catalog-cost" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" placeholder="Internal cost" /></div>
@@ -19,9 +20,9 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
     <p id="catalog-stock-help" class="field-help">Services do not consume stock. Record optional labour or materials under Costs.</p>
     <div id="catalog-reorder-field" class="iv-field" hidden><label for="catalog-reorder">Low-stock threshold</label><input id="catalog-reorder" type="number" min="0" max="1000000" step="1" value="0" /></div>
     <p class="field-help">Internal costs never appear on the customer’s invoice. For tracked products, record purchase cost when receiving stock.</p>
-    <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Save item</button><button id="catalog-cancel" class="iv-text-button" type="button">Cancel</button></div>
+    <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Save</button><button id="catalog-cancel" class="iv-text-button" type="button">Cancel</button></div>
   </form>
-  <div class="business-list-heading"><h2>Your items</h2><label class="iv-paid-check"><input id="catalog-show-archived" type="checkbox" />Show archived</label></div>
+  <div class="business-list-heading"><h2>Saved services &amp; products</h2><label class="iv-paid-check"><input id="catalog-show-archived" type="checkbox" />Show archived</label></div>
   <p id="catalog-empty" class="iv-empty">Add a service to start invoicing, or a product to track its cost and stock.</p>
   <ul id="catalog-list" class="business-record-list" aria-label="Services and products"></ul>
 
@@ -56,7 +57,7 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
       <div><label for="cost-supplier">Supplier / payee (optional)</label><input id="cost-supplier" maxlength="120" /></div>
       <div id="cost-job-field" hidden><label for="cost-job">Link to job (optional)</label><select id="cost-job"><option value="">Unassigned job cost</option></select></div>
     </div>
-    <p class="field-help">Record stock purchases in Items, where their cost is recognised when sold or used. Add labour and other costs here once. Owner drawings and loan principal are not expenses.</p>
+    <p class="field-help">Record stock purchases in Services &amp; products, where their cost is recognised when sold or used. Add labour and other costs here once. Owner drawings and loan principal are not expenses.</p>
     <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Save cost</button><button id="cost-cancel" class="iv-text-button" type="button">Cancel</button></div>
   </form>
   <div class="business-list-heading"><h2>Recorded costs</h2><label class="iv-paid-check"><input id="cost-show-removed" type="checkbox" />Show removed</label></div>

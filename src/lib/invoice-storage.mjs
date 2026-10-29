@@ -1,4 +1,4 @@
-import { normalizeSeller, normalizeSavedItem, normalizeInvoice } from './invoice.mjs';
+import { normalizeSeller, normalizeInvoice } from './invoice.mjs';
 import { normalizeDesign } from './invoice-design.mjs';
 
 const KEY = 'sheetinvoice-device-v1';
@@ -51,11 +51,10 @@ export function loadDevice(storage) {
     if (!invoice || !invoice.items.length) return null;
     const accountId = typeof saved.accountId === 'string' && /^[a-zA-Z0-9_-]{1,200}$/.test(saved.accountId) ? saved.accountId : null;
     const workbookId = accountId && fileId(saved.workbookId) ? saved.workbookId : null;
-    const items = Array.isArray(saved.savedItems) ? saved.savedItems.slice(0, 100).map(normalizeSavedItem).filter(Boolean) : [];
     return { invoice, business: normalizeSeller(saved.business), design: normalizeDesign(saved.design), exportFormat: saved.exportFormat === 'jpg' ? 'jpg' : 'pdf',
       numberStart: typeof saved.numberStart === 'string' ? saved.numberStart.slice(0, 70) : '',
       automaticNumber: typeof saved.automaticNumber === 'string' && saved.automaticNumber === invoice.number ? invoice.number : null,
-      savedItems: workbookId ? items : [], accountId, workbookId,
+      accountId, workbookId,
       workbookName: workbookId && typeof saved.workbookName === 'string' ? saved.workbookName.slice(0, 500) : '',
       recordId: uuid(saved.recordId) ? saved.recordId : crypto.randomUUID(),
       recordRevision: uuid(saved.recordRevision) ? saved.recordRevision : crypto.randomUUID(),

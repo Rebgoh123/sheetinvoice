@@ -1,5 +1,5 @@
 import { formatMoney, priceInCents, singaporeDate } from './invoice.mjs';
-import { businessEntry, expenseEntry, saleEntry, stockEntry, inventoryBalances, monthlyProfit, validateBusinessBook } from './business.mjs';
+import { businessEntry, expenseEntry, saleEntry, stockEntry, inventoryBalances, monthlyProfit, validateBusinessBook, legacyCatalogEntries } from './business.mjs';
 import { loadBusinessBook, saveBusinessBook, commitDeviceEntry } from './business-storage.mjs';
 
 const $ = id => document.getElementById(id);
@@ -24,7 +24,7 @@ export function createBusinessController(options) {
   function updateDisabled() {
     const blocked = busy || externallyBusy() || readOnly() || !!fatal;
     for (const formId of ['catalog-form', 'cost-form', 'stock-form']) for (const control of $(formId).querySelectorAll('input,select,button')) control.disabled = blocked;
-    for (const id of ['catalog-add', 'cost-add', 'add-job-cost', 'confirm-job', 'reverse-job', 'business-import-device']) $(id).disabled = blocked;
+    for (const id of ['catalog-add', 'cost-add', 'add-job-cost', 'confirm-job', 'reverse-job', 'business-import-device', 'legacy-items-import']) $(id).disabled = blocked;
     for (const container of ['catalog-list', 'cost-list', 'pnl-jobs']) for (const button of $(container).querySelectorAll('button')) button.disabled = blocked;
     $('business-confirm-save').disabled = busy || externallyBusy() || readOnly() || (!!fatal && scope !== 'local');
     $('business-confirm-save').textContent = busy ? 'Saving…' : 'Confirm';
@@ -36,8 +36,12 @@ export function createBusinessController(options) {
     $('catalog-cost').disabled ||= $('catalog-cost-field').hidden;
     $('catalog-reorder').disabled ||= $('catalog-reorder-field').hidden;
     $('stock-cost').disabled ||= $('stock-kind').value !== 'receive';
-    $('business-catalog').disabled = busy || externallyBusy() || !activeItems().length;
-    $('business-add-to-invoice').disabled = busy || externallyBusy() || !$('business-catalog').value;
+    const lines = options.getDraft().invoice.items;
+    for (const tag of $('catalog-tags').children) {
+      const quantity = lines.filter(line => line.catalogId === tag.dataset.item).reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
+      const count = tag.querySelector('.iv-tag-count'); count.hidden = !quantity; count.textContent = `×${quantity}`;
+      tag.disabled = busy || externallyBusy() || quantity >= 999;
+    }
   }
   function mode() {
     const message = busy || externallyBusy() ? context().workbook || readOnly() ? 'Working with Google Sheet records… Keep this page open.' : busy ? 'Working with device records…' : 'Working… Keep this page open.'
@@ -56,6 +60,11 @@ export function createBusinessController(options) {
     let local = [];
     try { local = loadBusinessBook('local'); } catch { /* The local book is separately recoverable from a backup. */ }
     $('business-import-hint').hidden = !context().workbook || !!records.length || !local.length || !!fatal;
+    const legacy = context().workbook && !fatal ? legacyCatalogEntries(records, context().workbook.savedItems).length : 0;
+    $('legacy-items-hint').hidden = !legacy;
+    $('legacy-items-text').textContent = `${legacy} saved item${legacy === 1 ? '' : 's'} from your Sheet’s older Saved items tab ${legacy === 1 ? 'is' : 'are'} not here yet.`;
+    $('business-catalog-empty').textContent = legacy ? `Your Sheet has ${legacy} saved item${legacy === 1 ? '' : 's'} from an older version. Choose Manage to add ${legacy === 1 ? 'it' : 'them'} here.`
+      : 'Save the services and products you use often, then tap to add them here. Lines you type below are treated as services.';
     updateDisabled();
   }
   function refresh(force = false) {
@@ -132,11 +141,21 @@ export function createBusinessController(options) {
     for (const entry of activeItems().filter(r => r.data.trackStock)) $('stock-item').append(option(entry.id, `${entry.data.name} · ${balances.get(entry.id)?.quantity || 0} on hand`));
     $('stock-item').value = selection;
     renderStockHistory();
-    const chosen = $('business-catalog').value;
-    $('business-catalog').replaceChildren(option('', 'Choose a service or product'));
-    for (const entry of activeItems().sort((a,b) => a.data.name.localeCompare(b.data.name))) $('business-catalog').append(option(entry.id, `${entry.data.name} · ${entry.data.kind}${entry.data.trackStock ? ` · ${balances.get(entry.id)?.quantity || 0} available` : ''}`));
-    $('business-catalog').value = chosen;
+    $('catalog-tags').replaceChildren();
+    for (const entry of activeItems().sort((a,b) => a.data.name.localeCompare(b.data.name))) {
+      const d = entry.data, tag = node('button', undefined, 'iv-item-tag'); tag.type = 'button'; tag.dataset.item = entry.id;
+      tag.dataset.search = `${d.name} ${d.sku}`.toLowerCase();
+      tag.append(node('span', d.name), node('span', [d.priceCents === null ? '' : formatMoney(d.priceCents), d.trackStock ? `${balances.get(entry.id)?.quantity || 0} in stock` : ''].filter(Boolean).join(' · '), 'iv-tag-price'), node('span', '', 'iv-tag-count'));
+      tag.addEventListener('click', () => { const item = currentItem(entry.id); if (item?.data.active) options.addItem(item); });
+      $('catalog-tags').append(tag);
+    }
     $('business-catalog-empty').hidden = !!activeItems().length;
+    $('catalog-filter').hidden = activeItems().length <= 8;
+    filterTags();
+  }
+  function filterTags() {
+    const query = $('catalog-filter').hidden ? '' : $('catalog-filter').value.trim().toLowerCase();
+    for (const tag of $('catalog-tags').children) tag.hidden = !!query && !tag.dataset.search.includes(query);
   }
   function renderStockHistory() {
     const movements = [];
@@ -227,6 +246,7 @@ export function createBusinessController(options) {
     const draft = options.getDraft(), sale = currentSale();
     $('confirm-job').textContent = sale?.data.active ? 'Review updated confirmation' : 'Confirm sale / job';
     $('reverse-job').hidden = !sale?.data.active;
+    $('job-summary-status').textContent = sale?.data.active ? 'Confirmed' : '';
     if (jobDraftId !== draft.id || !$('job-date').value) $('job-date').value = sale?.data.date || draft.invoice.date || singaporeDate();
     else if (!sale && lastInvoiceDate !== draft.invoice.date && $('job-date').value === lastInvoiceDate) $('job-date').value = draft.invoice.date;
     jobDraftId = draft.id; lastInvoiceDate = draft.invoice.date;
@@ -291,8 +311,13 @@ export function createBusinessController(options) {
       trackStock, reorderLevel: trackStock ? Number($('catalog-reorder').value) : 0, active: true }, existing, catalogId);
     await commit(entry); $('catalog-form').hidden = true; feedback(`Item saved to ${location()}.`);
   }); });
-  $('business-catalog').addEventListener('change', updateDisabled);
-  $('business-add-to-invoice').addEventListener('click', () => { const item = currentItem($('business-catalog').value); if (item?.data.active) options.addItem(item); });
+  $('catalog-filter').addEventListener('input', filterTags);
+  $('catalog-manage').addEventListener('click', () => options.showView('catalog'));
+  $('legacy-items-import').addEventListener('click', () => run(async () => {
+    const entries = legacyCatalogEntries(records, context().workbook?.savedItems);
+    if (!entries.length) return;
+    await commit(entries); feedback(`${entries.length} saved item${entries.length === 1 ? '' : 's'} added as services to ${location()}. Edit any that are products.`);
+  }));
   $('stock-kind').addEventListener('change', () => { const receiving = $('stock-kind').value === 'receive'; $('stock-cost-field').hidden = !receiving; $('stock-cost').required = receiving; updateDisabled(); });
   $('stock-form').addEventListener('submit', event => { event.preventDefault(); run(async () => {
     const quantity = Number($('stock-quantity').value) * ($('stock-kind').value === 'use' ? -1 : 1);

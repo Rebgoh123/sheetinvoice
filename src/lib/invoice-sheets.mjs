@@ -169,14 +169,21 @@ export function planDelete(workbook, { id, revision, baseRevision }, now = new D
     snapshot.customer.name, invoiceTotal(snapshot), '[DELETED]', JSON.stringify({ deleted: true })])];
 }
 
-export function planBusinessSave(workbook, entry) {
+const ledgerRow = (workbook, entry) => writeRow(workbook.tabs[BUSINESS_TAB], [entry.id, entry.revision, entry.updatedAt, entry.type, JSON.stringify(entry.data)]);
+
+// Accepts one entry or several; entries already in the ledger are skipped so retries never duplicate rows.
+export function planBusinessSave(workbook, entries) {
   if (workbook.businessWarning) throw new SheetsError(workbook.businessWarning, 'schema');
   if (!Number.isInteger(workbook.tabs[BUSINESS_TAB])) throw new SheetsError('Business tracking has not been enabled for this workbook.', 'schema');
-  const existing = workbook.businessRecords.find(record => record.id === entry.id);
-  if (existing?.revision === entry.revision) return [];
-  if (workbook.businessRows?.length >= 9999) throw new SheetsError('The business ledger is full. Export records and start a new workbook.', 'limit');
-  try { applyBusinessEntry(workbook.businessRecords, entry); } catch (error) { throw new SheetsError(error.message, 'validation'); }
-  return [writeRow(workbook.tabs[BUSINESS_TAB], [entry.id, entry.revision, entry.updatedAt, entry.type, JSON.stringify(entry.data)])];
+  let records = workbook.businessRecords;
+  const requests = [];
+  for (const entry of [].concat(entries)) {
+    if (records.find(record => record.id === entry.id)?.revision === entry.revision) continue;
+    if ((workbook.businessRows?.length || 0) + requests.length >= 9999) throw new SheetsError('The business ledger is full. Export records and start a new workbook.', 'limit');
+    try { records = applyBusinessEntry(records, entry); } catch (error) { throw new SheetsError(error.message, 'validation'); }
+    requests.push(ledgerRow(workbook, entry));
+  }
+  return requests;
 }
 
 export class InvoiceSheets {
@@ -290,24 +297,26 @@ export class InvoiceSheets {
     if (requests.length) await this.request(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
     return this.load(id);
   }
-  async saveBusiness(id, entry, invoiceRecord = null) {
-    let current = await this.load(id);
-    if (!Number.isInteger(current.tabs[BUSINESS_TAB])) current = await this.setupOptionalTab(id, BUSINESS_TAB);
-    const requests = planBusinessSave(current, entry);
+  async loadWithLedger(id) {
+    const current = await this.load(id);
+    return Number.isInteger(current.tabs[BUSINESS_TAB]) ? current : this.setupOptionalTab(id, BUSINESS_TAB);
+  }
+  async saveBusiness(id, entries, invoiceRecord = null) {
+    const current = await this.loadWithLedger(id);
+    const requests = planBusinessSave(current, entries);
     const invoicePlan = invoiceRecord ? planSave(current, invoiceRecord) : null;
     if (invoicePlan) requests.push(...invoicePlan.requests);
     if (requests.length) await this.request(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
     return { customerId: invoicePlan?.customerId, workbook: await this.load(id) };
   }
   async importBusiness(id, entries) {
-    let current = await this.load(id);
-    if (!Number.isInteger(current.tabs[BUSINESS_TAB])) current = await this.setupOptionalTab(id, BUSINESS_TAB);
+    const current = await this.loadWithLedger(id);
     if (current.businessWarning) throw new SheetsError(current.businessWarning, 'schema');
     const records = current.businessRecords;
     if (records.length) throw new SheetsError('Device records can only be imported into an empty business ledger. Export them for a manual merge.', 'conflict');
     // Import complete snapshots, including archived items and their stock history.
     const checked = validateBusinessBook(entries);
-    const requests = checked.map(entry => writeRow(current.tabs[BUSINESS_TAB], [entry.id, entry.revision, entry.updatedAt, entry.type, JSON.stringify(entry.data)]));
+    const requests = checked.map(entry => ledgerRow(current, entry));
     if (requests.length) await this.request(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
     return this.load(id);
   }

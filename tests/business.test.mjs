@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newInvoice, normalizeInvoice } from '../src/lib/invoice.mjs';
-import { BUSINESS_TAB, BUSINESS_HEADER, businessEntry, expenseEntry, stockEntry, saleEntry, applyBusinessEntry, inventoryBalances, monthlyProfit, parseBusinessRows, validateBusinessBook } from '../src/lib/business.mjs';
+import { BUSINESS_TAB, BUSINESS_HEADER, businessEntry, expenseEntry, stockEntry, saleEntry, applyBusinessEntry, inventoryBalances, monthlyProfit, parseBusinessRows, validateBusinessBook, legacyCatalogEntries } from '../src/lib/business.mjs';
 import { loadBusinessBook, saveBusinessBook, commitDeviceEntry, clearBusinessBooks } from '../src/lib/business-storage.mjs';
 import { TABLES, WORKBOOK_VERSION, parseWorkbook, planBusinessSave, planSave, InvoiceSheets } from '../src/lib/invoice-sheets.mjs';
 
@@ -236,4 +236,21 @@ test('corrupt local storage requires recovery instead of returning an empty prof
   const store = storage(); store.setItem('sheetinvoice-business-v1:local', '{broken');
   assert.throws(() => loadBusinessBook('local', store), /could not be read/);
   assert.throws(() => commitDeviceEntry('local', item(), store), /could not be read/);
+});
+
+test('legacy Saved items become catalog services once, skipping names already in the catalog', () => {
+  const existing = item({ name: 'Servicing' });
+  const saved = [{ description: 'servicing ', quantity: '1', price: '85' }, { description: 'Gas top-up', quantity: '2', price: '45.50' }, { description: 'Call-out', quantity: '1', price: '' }, { description: 'Gas Top-up', quantity: '1', price: '50' }];
+  const entries = legacyCatalogEntries([existing], saved);
+  assert.deepEqual(entries.map(e => [e.data.name, e.data.kind, e.data.priceCents]), [['Gas top-up', 'service', 4550], ['Call-out', 'service', null]]);
+  assert.equal(legacyCatalogEntries([existing, ...entries], saved).length, 0);
+  assert.equal(legacyCatalogEntries([], undefined).length, 0);
+});
+
+test('a batch of ledger entries is checked in order and retries skip rows already written', () => {
+  const wb = book(), p = product(), r = receipt([p], p, 3, 1000);
+  assert.equal(planBusinessSave(wb, [p, r]).length, 2);
+  assert.equal(planBusinessSave(book([p]), [p, r]).length, 1);
+  assert.throws(() => planBusinessSave(wb, [r]), /active product/);
+  assert.throws(() => planBusinessSave({ ...wb, businessRows: Array(9998) }, [p, item()]), /full/);
 });

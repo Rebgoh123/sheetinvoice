@@ -107,6 +107,19 @@ export function applyBusinessEntry(records, entry) {
   return next;
 }
 
+// Older workbooks kept reusable lines in a Saved items tab. Bring any not yet in the catalog over as services.
+export function legacyCatalogEntries(records, savedItems = []) {
+  const names = new Set(records.filter(r => r.type === 'catalog' && r.data.active).map(r => r.data.name.trim().toLowerCase()));
+  const entries = [];
+  for (const item of savedItems) {
+    const name = item.description.trim().slice(0, 120), key = name.toLowerCase();
+    if (!name || names.has(key)) continue;
+    names.add(key);
+    entries.push(businessEntry('catalog', { name, kind: 'service', sku: '', unit: 'job', priceCents: item.price ? priceInCents(item.price) : null, unitCostCents: null, trackStock: false, reorderLevel: 0, active: true }));
+  }
+  return entries;
+}
+
 export function expenseEntry(records, data, previous = null, id = previous?.id || crypto.randomUUID()) {
   const current = records.find(record => record.id === id);
   if (current?.type === 'expense' && !current.data.active) throw new Error('This cost was removed. Use Show removed to restore it before editing.');

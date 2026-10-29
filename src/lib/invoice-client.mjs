@@ -3,7 +3,7 @@ import {
   formatMoney, displayDate, validateInvoice, invoiceSummary, whatsappUrl, invoiceFilename, priceInCents,
   nextInvoiceNumber, invoiceNumberStartError, sellerHeaderLines,
 } from "./invoice.mjs";
-import { InvoiceSheets, SAVED_ITEMS_TAB, DESIGN_TAB } from './invoice-sheets.mjs';
+import { InvoiceSheets, DESIGN_TAB } from './invoice-sheets.mjs';
 import { normalizeDesign } from './invoice-design.mjs';
 import { prepareSignatureImage } from './invoice-signature.mjs';
 import { prepareGoogle, preparePicker, chooseSheet } from './invoice-google.mjs';
@@ -23,7 +23,7 @@ let automaticNumber = remembered ? remembered.automaticNumber : invoice.number;
 let numberStart = remembered?.numberStart || '';
 let business = remembered?.business || normalizeSeller(), profileDirty = remembered?.profileDirty || false;
 let signatureBusy = false, signatureUpload = 0;
-let cachedItems = remembered?.savedItems || [], cachedDesign = remembered?.design || normalizeDesign(), cacheAccountId = remembered?.accountId || null, deviceSaved = false;
+let cachedDesign = remembered?.design || normalizeDesign(), cacheAccountId = remembered?.accountId || null, deviceSaved = false;
 let generated = null, objectUrls = [], previewUrls = [], exportPage = 0, revision = 0, generating = false, sharing = false;
 let exportFormat = remembered?.exportFormat || 'pdf';
 $('export-format').value = exportFormat;
@@ -42,7 +42,6 @@ let editReturnRecord = null, resetUndo = null, pendingEdit = null;
 const googleConfig = JSON.parse($('invoice-google-config').textContent);
 let googleUnavailable = !googleConfig.clientId;
 const exportLabel = () => `${workbook ? 'Save & preview' : 'Preview'} ${exportFormat.toUpperCase()}`;
-const savedItems = () => workbook?.savedItems ?? cachedItems;
 
 const customerFields = ['name', 'phone', 'address'];
 function fillBusinessForm() {
@@ -110,7 +109,7 @@ function showView(view, focus = true) {
     $(`${name}-tab`).tabIndex = selected || settingsReturn ? 0 : -1;
   }
   $('settings-button').setAttribute('aria-expanded', String(view === 'settings'));
-  $('settings-done').firstChild.textContent = ({ pdf: 'Back to preview', history: 'Back to transactions', catalog: 'Back to items', costs: 'Back to costs', reports: 'Back to P&L' })[previousView] || 'Back to invoice';
+  $('settings-done').firstChild.textContent = ({ pdf: 'Back to preview', history: 'Back to transactions', catalog: 'Back to services & products', costs: 'Back to costs', reports: 'Back to P&L' })[previousView] || 'Back to invoice';
   if (['catalog', 'costs', 'reports'].includes(view)) businessUI?.refresh();
   if (changingView) { $('business-error').hidden = true; $('business-feedback').hidden = true; }
   keepSelectedTabVisible();
@@ -165,9 +164,9 @@ function readForm() {
 }
 function persist() {
   if (googleUser) cacheAccountId = googleUser.id;
-  if (workbook) { cachedItems = workbook.savedItems; cachedDesign = workbook.design; }
-  const hasData = exportFormat !== 'pdf' || dirty || profileDirty || recordWorkbookId || Object.entries(business).some(([key, value]) => !SELLER_FIELDS[key].isLabel && value.trim()) || cachedItems.length || Object.values(invoice.customer).some(value => value.trim()) || invoice.items.some(item => !isBlankItem(item)) || invoice.notes.trim();
-  deviceSaved = saveDevice(hasData ? { invoice, business, exportFormat, numberStart, automaticNumber, design: cachedDesign, savedItems: cachedItems, accountId: cacheAccountId, workbookId: recordWorkbookId, workbookName: recordWorkbookName,
+  if (workbook) cachedDesign = workbook.design;
+  const hasData = exportFormat !== 'pdf' || dirty || profileDirty || recordWorkbookId || Object.entries(business).some(([key, value]) => !SELLER_FIELDS[key].isLabel && value.trim()) || Object.values(invoice.customer).some(value => value.trim()) || invoice.items.some(item => !isBlankItem(item)) || invoice.notes.trim();
+  deviceSaved = saveDevice(hasData ? { invoice, business, exportFormat, numberStart, automaticNumber, design: cachedDesign, accountId: cacheAccountId, workbookId: recordWorkbookId, workbookName: recordWorkbookName,
     recordId, recordRevision, baseRevision, customerId, dirty, profileDirty } : null);
   $('device-storage-status').textContent = deviceSaved ? '' : 'This browser could not save on this device. Keep the tab open or save to Google Sheets.';
   renderSaveStatuses();
@@ -348,7 +347,7 @@ async function finishSettings() {
   else if (await refreshExport()) showView('pdf');
 }
 function changed(event) {
-  if (['export-format', 'saved-customer', 'business-catalog', 'job-date'].includes(event?.target?.id)) return;
+  if (['export-format', 'saved-customer', 'catalog-filter', 'job-date'].includes(event?.target?.id)) return;
   updateFieldError(event?.target);
   resetUndo = null;
   if (event?.target?.id === 'invoice-number') automaticNumber = null;
@@ -371,7 +370,7 @@ function renderItems(focusIndex) {
     if (item.catalogId) {
       const linked = businessUI?.item(item.catalogId), info = row.querySelector('.item-catalog-info');
       info.hidden = false;
-      info.querySelector('span').textContent = linked ? `${linked.data.kind === 'service' ? 'Service' : 'Product'} · ${linked.data.name}${linked.data.trackStock ? ' · stock tracked' : ''}` : 'Linked catalogue item';
+      info.querySelector('span').textContent = linked ? `${linked.data.kind === 'service' ? 'Service' : 'Product'} · ${linked.data.name}${linked.data.trackStock ? ' · stock tracked' : ''}` : 'Linked catalog item';
       info.querySelector('button').addEventListener('click', () => { readForm(); delete invoice.items[index].catalogId; renderItems(index); changed(); });
     }
     remove.disabled = invoice.items.length === 1;
@@ -390,23 +389,8 @@ function updateTotals() {
     $('items').children[index].querySelector('.line-total strong').textContent = total === null ? '—' : formatMoney(total);
   });
   $('action-total').textContent = formatMoney(invoiceTotal(invoice));
-  updateSavedItemControl();
-}
-function updateSavedItemControl() {
-  const items = savedItems();
-  for (const button of $('saved-item-tags').children) {
-    const item = items[Number(button.dataset.item)];
-    if (!item) { button.disabled = true; continue; }
-    const index = invoice.items.findIndex(line => sameItem(line, item));
-    const quantity = index < 0 ? 0 : Number(invoice.items[index].quantity);
-    button.disabled = (googleBusy && !!sheets) || generating || (index >= 0 ? quantity + Number(item.quantity) > 999 : invoice.items.length >= MAX_ITEMS && !invoice.items.some(isBlankItem));
-    const count = button.querySelector('.iv-tag-count');
-    count.hidden = !quantity; count.textContent = `×${quantity}`;
-    button.setAttribute('aria-label', `Add ${item.description}${item.price ? `, ${formatMoney(priceInCents(item.price))}` : ''}${quantity ? `. Quantity ${quantity} in invoice` : ''}`);
-  }
 }
 function isBlankItem(item) { return !item.description.trim() && !item.price.trim() && item.quantity === '1'; }
-function sameItem(line, preset) { return preset && line.description.trim() === preset.description.trim() && priceInCents(line.price) === priceInCents(preset.price) && /^\d{1,3}$/.test(line.quantity) && Number(line.quantity) >= 1; }
 function renderOptionalTab(title, prefix, sectionId, warning) {
   $(sectionId).hidden = !workbook;
   const tab = workbook?.tabs[title], exists = Number.isInteger(tab), link = $(`edit-${prefix}`);
@@ -415,21 +399,6 @@ function renderOptionalTab(title, prefix, sectionId, warning) {
   $(`${prefix}-warning`).textContent = warning || '';
   $(`${prefix}-warning`).hidden = !warning;
   if (warning) $(sectionId).open = true;
-}
-function renderSavedItems() {
-  const items = savedItems();
-  $('saved-item-tags').replaceChildren();
-  items.forEach((item, index) => {
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'iv-item-tag'; button.dataset.item = String(index);
-    const label = document.createElement('span'); label.textContent = item.description;
-    const price = document.createElement('span'); price.className = 'iv-tag-price'; price.textContent = item.price ? formatMoney(priceInCents(item.price)) : '';
-    const count = document.createElement('span'); count.className = 'iv-tag-count'; count.hidden = true;
-    button.append(label, price, count); button.addEventListener('click', () => addSavedItem(index)); $('saved-item-tags').append(button);
-  });
-  $('quick-items').hidden = !items.length;
-  renderOptionalTab(SAVED_ITEMS_TAB, 'saved-items', 'saved-items-settings', workbook?.savedItemsWarning);
-  $('saved-items-status').textContent = workbook ? `${items.length} saved item${items.length === 1 ? '' : 's'} available.` : '';
-  updateSavedItemControl();
 }
 
 form.addEventListener("input", changed);
@@ -466,24 +435,6 @@ $("add-item").addEventListener("click", () => {
   invoice.items.push({ description: "", quantity: "1", price: "" });
   renderItems(invoice.items.length - 1); changed();
 });
-function addSavedItem(selected) {
-  if ((googleBusy && sheets) || generating) return;
-  const item = savedItems()[selected];
-  if (!item) return;
-  readForm();
-  let index = invoice.items.findIndex(line => sameItem(line, item));
-  if (index >= 0) {
-    const quantity = Number(invoice.items[index].quantity) + Number(item.quantity);
-    if (quantity > 999) return;
-    invoice.items[index].quantity = String(quantity);
-  } else {
-    index = invoice.items.findIndex(isBlankItem);
-    if (index < 0) { if (invoice.items.length >= MAX_ITEMS) return; index = invoice.items.length; }
-    invoice.items[index] = { ...item };
-  }
-  renderItems(); changed();
-  $('quick-add-status').textContent = `${item.description} added. Quantity ${invoice.items[index].quantity}. Total ${formatMoney(invoiceTotal(invoice))}.`;
-}
 async function completeInvoice({ exportFile = true } = {}) {
   if (generating || businessBusy || signatureBusy || (googleBusy && sheets)) return;
   $('google-error').hidden = true;
@@ -738,6 +689,7 @@ function addBusinessItem(entry) {
     invoice.items[index] = { catalogId: entry.id, description: entry.data.name, quantity: '1', price: entry.data.priceCents === null ? '' : (entry.data.priceCents / 100).toFixed(2) };
   }
   renderItems(index); changed(); showView('invoice', false);
+  $('catalog-add-status').textContent = `${entry.data.name} added. Quantity ${invoice.items[index].quantity}. Total ${formatMoney(invoiceTotal(invoice))}.`;
 }
 function readBusinessInvoice() {
   readForm(); errors();
@@ -765,7 +717,7 @@ function openBusinessJob(entry) {
   automaticNumber = null; dirty = true; revision++; resetUndo = null; editReturnRecord = null;
   discardExport(); errors(); fillForm(); persist(); showView('invoice'); $('job-date').value = entry.data.date; $('job-details').open = true;
 }
-fillBusinessForm(); fillForm(); renderSavedItems();
+fillBusinessForm(); fillForm();
 businessUI = createBusinessController({
   getConnection: () => ({ sheets, workbook, workbookId: recordWorkbookId, accountId: googleUser?.id || cacheAccountId, epoch: connectionEpoch, busy: googleBusy || generating || signatureBusy || sharing }),
   getDraft: () => ({ id: recordId, invoice, version: revision }),
@@ -787,7 +739,7 @@ renderItems(); updateTotals(); $("invoice-app").hidden = false; persist();
 function resetWorkingData() {
   editReturnRecord = null; resetUndo = null;
   exportFormat = 'pdf'; $('export-format').value = exportFormat;
-  cachedItems = []; cachedDesign = normalizeDesign(); cacheAccountId = null; recordWorkbookId = null; recordWorkbookName = '';
+  cachedDesign = normalizeDesign(); cacheAccountId = null; recordWorkbookId = null; recordWorkbookName = '';
   business = normalizeSeller(); numberStart = ''; profileDirty = false; fillBusinessForm();
   invoice = newInvoice(); dirty = false; customerId = null;
   automaticNumber = invoice.number;
@@ -824,14 +776,13 @@ function updateCloudControls() {
   $('sheet-connection-toggle').textContent = workbook ? 'Manage connection' : sheets && !googleBusy ? 'Choose a Sheet' : 'Connection details';
   $('change-sheet').hidden = !workbook;
   $('disconnect-google').hidden = !sheets && !googleUser;
-  for (const id of ['create-sheet', 'refresh-sheet', 'save-business-defaults', 'setup-saved-items', 'setup-design', 'apply-design']) $(id).disabled = cloudBusy;
+  for (const id of ['create-sheet', 'refresh-sheet', 'save-business-defaults', 'setup-design', 'apply-design']) $(id).disabled = cloudBusy;
   $('save-business-defaults').disabled ||= signatureBusy;
   for (const id of ['upload-signature', 'remove-signature']) $(id).disabled = imageBusy;
   for (const button of document.querySelectorAll('[data-message-field]')) button.disabled = cloudBusy;
   $('settings-done').disabled = signatureBusy || generating;
   $('save-business-defaults').textContent = workbook ? (workbook.seller.name.trim() ? 'Save business details' : 'Save & start invoicing') : 'Use details & start invoicing';
   $('apply-design').hidden = !workbook || JSON.stringify(normalizeDesign(invoice.design)) === JSON.stringify(workbook.design);
-  updateSavedItemControl();
   $('choose-sheet').disabled = !googleConfig.apiKey || !googleConfig.appId || !sheets || cloudBusy;
   $('use-existing-sheet').disabled = !sheets || !$('existing-sheet').value || cloudBusy;
   $('generate-pdf').disabled = draftBusy || signatureBusy;
@@ -896,7 +847,7 @@ function renderCloudRecords() {
     $('history-feedback').textContent = ''; $('history-feedback').hidden = true;
   }
   $('undo-delete').hidden = !lastDeleted || lastDeleted.workbookId !== workbook?.id;
-  updateCustomerControls(); renderHistory(); renderSavedItems();
+  updateCustomerControls(); renderHistory();
   renderOptionalTab(DESIGN_TAB, 'design', 'design-settings', workbook?.designWarning);
   $('design-status').textContent = '';
   $('history-count').textContent = workbook ? String(workbook.invoices.length) : '';
@@ -1197,9 +1148,9 @@ $('refresh-sheet').addEventListener('click', () => cloudAction(async () => {
   const epoch = connectionEpoch, next = await sheets.load(workbook.id);
   if (epoch === connectionEpoch) { useWorkbook(next); businessUI?.afterSheetRefresh(); }
 }));
-for (const [id, title] of [['setup-saved-items', SAVED_ITEMS_TAB], ['setup-design', DESIGN_TAB]]) $(id).addEventListener('click', () => cloudAction(async () => {
+$('setup-design').addEventListener('click', () => cloudAction(async () => {
   if (!workbook) return;
-  const epoch = connectionEpoch, next = await sheets.setupOptionalTab(workbook.id, title);
+  const epoch = connectionEpoch, next = await sheets.setupOptionalTab(workbook.id, DESIGN_TAB);
   if (epoch === connectionEpoch) useWorkbook(next);
 }));
 $('apply-design').addEventListener('click', () => {

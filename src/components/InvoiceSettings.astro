@@ -35,14 +35,6 @@ import { SELLER_FIELDS, WHATSAPP_FIELDS } from '../lib/invoice.mjs';
       <button id="save-business-defaults" class="iv-button iv-primary" type="submit">Use details &amp; start invoicing</button><p id="business-save-status" class="field-help" role="status"></p>
     </form>
   </details>
-  <details id="saved-items-settings" class="iv-setting-section iv-settings-details" aria-labelledby="saved-items-heading" hidden>
-    <summary><h2 id="saved-items-heading">Saved items</h2></summary>
-    <p class="field-help">Add your usual items or services in the Sheet’s Saved items tab: description, quantity and unit price in SGD. Leave the price blank to enter it per invoice.</p>
-    <p id="saved-items-status" class="field-help" role="status"></p>
-    <p id="saved-items-warning" class="notice" role="status" hidden></p>
-    <div class="sheet-actions"><button id="setup-saved-items" class="iv-button" type="button">Add saved items tab</button><a id="edit-saved-items" class="iv-button" target="_blank" rel="noopener noreferrer" hidden>Edit in Google Sheet<Icon name="external" /></a></div>
-    <p class="field-help">After editing the Sheet, select Refresh records above. Tap a saved-item tag below the customer details to add it. Tap again to increase the quantity.</p>
-  </details>
   <details id="design-settings" class="iv-setting-section iv-settings-details" aria-labelledby="design-heading" hidden>
     <summary><h2 id="design-heading">Invoice design</h2></summary>
     <p class="field-help">Choose colours and left, centre or right text alignment in your Sheet’s Invoice design tab. Each setting includes its available options.</p>
