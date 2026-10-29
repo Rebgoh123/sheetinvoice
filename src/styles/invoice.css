@@ -331,3 +331,6 @@ body { margin:0; }
 @container (max-width:360px) {
   .invoice-app .iv-meta-grid { grid-template-columns:1fr; }
 }
+.invoice-app .business-stock-dialog { max-width:560px; }
+.invoice-app .business-stock-dialog .iv-title-row h2 { margin:0; }
+.invoice-app .business-stock-dialog #stock-error { margin:12px 0; }

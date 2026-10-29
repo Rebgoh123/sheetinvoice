@@ -43,5 +43,10 @@ import { SELLER_FIELDS, WHATSAPP_FIELDS } from '../lib/invoice.mjs';
     <p id="design-warning" class="notice" role="status" hidden></p>
     <button id="apply-design" class="iv-text-button" type="button" hidden>Apply design to current invoice</button><p id="design-status" class="field-help" role="status"></p>
   </details>
+  <details id="business-backup" class="iv-setting-section iv-settings-details" aria-labelledby="business-backup-heading">
+    <summary><h2 id="business-backup-heading">Business records backup</h2></summary>
+    <p id="business-backup-help" class="field-help">Device records are stored only in this browser. Export regular backups. Import is available for an empty business book.</p>
+    <div class="sheet-actions"><button id="business-export" class="iv-button" type="button">Export business backup</button><button id="business-import-backup" class="iv-text-button" type="button">Import backup</button><input id="business-backup-file" type="file" accept="application/json,.json" aria-label="Business backup file" hidden /></div>
+  </details>
   <div class="iv-settings-clear"><div class="iv-settings-actions"><button id="clear-device" class="iv-text-button iv-danger-text" type="button">Clear this device’s data</button></div><p id="device-storage-status" class="field-help" role="status"></p></div>
 </section>

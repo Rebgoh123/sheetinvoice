@@ -19,29 +19,13 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
     <label class="iv-paid-check business-stock-check"><input id="catalog-track" type="checkbox" />Track stock for this product</label>
     <p id="catalog-stock-help" class="field-help">Services do not consume stock. Record optional labour or materials under Costs.</p>
     <div id="catalog-reorder-field" class="iv-field" hidden><label for="catalog-reorder">Low-stock threshold</label><input id="catalog-reorder" type="number" min="0" max="1000000" step="1" value="0" /></div>
-    <p class="field-help">Internal costs never appear on the customer’s invoice. For tracked products, record purchase cost when receiving stock.</p>
+    <p class="field-help">Internal costs never appear on the customer’s invoice. For tracked products, record purchase cost with Receive / use stock after saving.</p>
     <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Save</button><button id="catalog-cancel" class="iv-text-button" type="button">Cancel</button></div>
   </form>
   <div class="business-list-heading"><h2>Saved services &amp; products</h2><label class="iv-paid-check"><input id="catalog-show-archived" type="checkbox" />Show archived</label></div>
   <p id="catalog-empty" class="iv-empty">Add a service to start invoicing, or a product to track its cost and stock.</p>
   <ul id="catalog-list" class="business-record-list" aria-label="Services and products"></ul>
 
-  <section class="iv-setting-section">
-    <h2>Receive stock or record usage</h2><p class="field-help">Receipts add inventory value. Sales and stock used/lost become direct costs. Stock cannot go below zero.</p>
-    <form id="stock-form" class="business-editor">
-      <div class="business-form-grid">
-        <div><label for="stock-item">Tracked product</label><select id="stock-item" required><option value="">Choose a product</option></select></div>
-        <div><label for="stock-kind">Movement</label><select id="stock-kind"><option value="receive">Receive stock</option><option value="use">Stock used / lost</option></select></div>
-        <div><label for="stock-date">Movement date</label><input id="stock-date" type="date" required /></div>
-        <div><label for="stock-quantity">Quantity</label><input id="stock-quantity" type="number" inputmode="numeric" min="1" max="1000000" step="1" required /></div>
-        <div id="stock-cost-field"><label for="stock-cost">Purchase cost per unit (SGD)</label><input id="stock-cost" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" required /></div>
-        <div><label for="stock-reason">Reason / reference</label><input id="stock-reason" maxlength="300" placeholder="Opening stock, supplier receipt or job reference" required /></div>
-      </div>
-      <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Record stock movement</button></div>
-    </form>
-    <details class="iv-notes"><summary>Stock movement history</summary><p class="field-help">Corrections use new movements. Confirmed invoice quantities are also included below.</p><ul id="stock-history" class="business-record-list" aria-label="Stock movements"></ul></details>
-  </section>
-  <div class="iv-settings-clear"><p id="business-backup-help" class="field-help">Device records are stored only in this browser. Export regular backups. Import is available for an empty business book.</p><div class="sheet-actions"><button id="business-export" class="iv-text-button" type="button">Export business backup</button><button id="business-import-backup" class="iv-text-button" type="button">Import backup</button><input id="business-backup-file" type="file" accept="application/json,.json" aria-label="Business backup file" hidden /></div></div>
 </section>
 
 <section id="costs-panel" class="iv-panel" role="tabpanel" aria-labelledby="costs-tab" hidden>
@@ -87,4 +71,22 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
   </div>
 </section>
 
+<dialog id="stock-dialog" class="iv-dialog business-stock-dialog" aria-labelledby="stock-dialog-title">
+  <div class="iv-title-row"><h2 id="stock-dialog-title">Stock</h2><button id="stock-close" class="iv-text-button" type="button">Close<Icon name="close" /></button></div>
+  <p id="stock-on-hand" class="field-help"></p>
+  <p id="stock-error" class="notice" role="alert" tabindex="-1" hidden></p>
+  <form id="stock-form" class="business-editor">
+    <div hidden><label for="stock-item">Tracked product</label><select id="stock-item" required><option value="">Choose a product</option></select></div>
+    <div class="business-form-grid">
+      <div><label for="stock-kind">Movement</label><select id="stock-kind"><option value="receive">Receive stock</option><option value="use">Stock used / lost</option></select></div>
+      <div><label for="stock-date">Movement date</label><input id="stock-date" type="date" required /></div>
+      <div><label for="stock-quantity">Quantity</label><input id="stock-quantity" type="number" inputmode="numeric" min="1" max="1000000" step="1" required /></div>
+      <div id="stock-cost-field"><label for="stock-cost">Purchase cost per unit (SGD)</label><input id="stock-cost" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" required /></div>
+      <div><label for="stock-reason">Reason / reference</label><input id="stock-reason" maxlength="300" placeholder="Opening stock, supplier receipt or job reference" required /></div>
+    </div>
+    <p class="field-help">Stock can’t go below zero. Fix mistakes with a new movement.</p>
+    <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Record stock movement</button></div>
+  </form>
+  <details class="iv-notes"><summary>Stock history</summary><ul id="stock-history" class="business-record-list" aria-label="Stock movements"></ul></details>
+</dialog>
 <dialog id="business-confirm-dialog" class="iv-dialog" aria-labelledby="business-confirm-title"><h2 id="business-confirm-title">Confirm sale or job?</h2><p id="business-confirm-description" class="field-help"></p><ul id="business-confirm-lines" class="business-confirm-lines"></ul><p id="business-confirm-warning" class="notice" hidden></p><div class="sheet-actions"><button id="business-confirm-cancel" class="iv-button" type="button" autofocus>Cancel</button><button id="business-confirm-save" class="iv-button iv-primary" type="button">Confirm</button></div></dialog>

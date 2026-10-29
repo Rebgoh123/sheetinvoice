@@ -17,7 +17,10 @@ export function createBusinessController(options) {
   const currentItem = id => records.find(r => r.type === 'catalog' && r.id === id);
   const currentSale = () => records.find(r => r.type === 'sale' && r.id === options.getDraft().id);
   const activeItems = () => records.filter(r => r.type === 'catalog' && r.data.active);
-  const showError = error => { $('business-error').textContent = error.message || String(error); $('business-error').hidden = false; $('business-error').focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'instant' }); };
+  const showError = error => {
+    // The stock dialog is modal, so its errors must show inside it.
+    if ($('stock-dialog').open) { $('stock-error').textContent = error.message || String(error); $('stock-error').hidden = false; $('stock-error').focus(); return; }
+    $('business-error').textContent = error.message || String(error); $('business-error').hidden = false; $('business-error').focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'instant' }); };
   const feedback = message => { $('business-feedback').textContent = message; $('business-feedback').hidden = !message; };
   const location = () => context().workbook ? `Google Sheet “${context().workbook.name}”` : 'this device';
 
@@ -85,7 +88,7 @@ export function createBusinessController(options) {
     if (readOnly() || (fatal && !allowRecovery)) { showError(new Error(fatal || 'Reconnect your Google Sheet before making changes.')); return; }
     busy = true; $('business-error').hidden = true; feedback(''); options.setBusy(true); updateDisabled();
     try { await action(); }
-    catch (error) { if (error.name === 'SheetsError') options.onCloudError(error); else showError(error); }
+    catch (error) { if (error.name === 'SheetsError') options.onCloudError(error); if (error.name !== 'SheetsError' || $('stock-dialog').open) showError(error); }
     finally { busy = false; options.setBusy(false); refresh(); updateDisabled(); }
   }
   async function commit(entry, invoiceRecord = null) {
@@ -132,7 +135,7 @@ export function createBusinessController(options) {
       const d = entry.data, balance = balances.get(entry.id) || { quantity: 0, costCents: 0 };
       const stock = d.trackStock ? `${balance.quantity} ${d.unit} on hand · ${formatMoney(balance.costCents)} stock value${balance.quantity <= d.reorderLevel ? ' · Low stock' : ''}` : d.kind === 'service' ? 'Service · no inventory' : 'Product · stock tracking off';
       const detail = [d.sku, stock, !d.active ? 'Archived' : ''].filter(Boolean).join(' · ');
-      const actions = d.active ? [['Use on invoice', () => options.addItem(entry)], ['Edit', () => openCatalog(entry)], ...(d.trackStock ? [['Receive / use stock', () => { $('stock-item').value = entry.id; $('stock-quantity').focus(); }]] : []), ['Archive', () => run(async () => { await commit(businessEntry('catalog', { ...d, active: false }, entry)); feedback(`Item archived on ${location()}.`); })]]
+      const actions = d.active ? [['Edit', () => openCatalog(entry)], ...(d.trackStock ? [['Receive / use stock', () => openStock(entry)]] : []), ['Archive', () => run(async () => { await commit(businessEntry('catalog', { ...d, active: false }, entry)); feedback(`Item archived on ${location()}.`); })]]
         : [['Restore item', () => run(async () => { await commit(businessEntry('catalog', { ...d, active: true }, entry)); feedback(`Item restored on ${location()}.`); })]];
       $('catalog-list').append(row(d.name, detail, d.priceCents === null ? 'Price on invoice' : formatMoney(d.priceCents), actions));
     }
@@ -158,21 +161,28 @@ export function createBusinessController(options) {
     for (const tag of $('catalog-tags').children) tag.hidden = !!query && !tag.dataset.search.includes(query);
   }
   function renderStockHistory() {
-    const movements = [];
+    const itemId = $('stock-item').value, item = currentItem(itemId), movements = [];
     for (const entry of records) {
-      if (entry.type === 'stock') movements.push({ date: entry.data.date, name: currentItem(entry.data.itemId)?.data.name || 'Product', quantity: entry.data.quantity, detail: entry.data.reason });
-      if (entry.type === 'sale' && entry.data.active) for (const line of entry.data.lines) if (line.tracked) movements.push({ date: entry.data.date, name: currentItem(line.catalogId)?.data.name || line.description, quantity: -line.quantity, detail: `Confirmed invoice ${entry.data.number}` });
+      if (entry.type === 'stock' && entry.data.itemId === itemId) movements.push({ date: entry.data.date, quantity: entry.data.quantity, detail: entry.data.reason });
+      if (entry.type === 'sale' && entry.data.active) for (const line of entry.data.lines) if (line.tracked && line.catalogId === itemId) movements.push({ date: entry.data.date, quantity: -line.quantity, detail: `Confirmed invoice ${entry.data.number}` });
     }
+    const balance = inventoryBalances(records).get(itemId) || { quantity: 0, costCents: 0 };
+    $('stock-on-hand').textContent = item ? `${balance.quantity} ${item.data.unit} on hand · ${formatMoney(balance.costCents)} stock value` : '';
     $('stock-history').replaceChildren();
-    for (const movement of movements.sort((a,b) => b.date.localeCompare(a.date)).slice(0,100)) $('stock-history').append(row(movement.name, `${movement.date} · ${movement.detail}`, `${movement.quantity > 0 ? '+' : ''}${movement.quantity}`));
+    for (const movement of movements.sort((a,b) => b.date.localeCompare(a.date)).slice(0,100)) $('stock-history').append(row(movement.detail, movement.date, `${movement.quantity > 0 ? '+' : ''}${movement.quantity}`));
     if (!movements.length) $('stock-history').append(node('li', 'No stock movements yet.', 'field-help'));
+  }
+  function openStock(entry) {
+    if (pendingStock && $('stock-item').value !== entry.id) pendingStock = null;
+    $('stock-item').value = entry.id; $('stock-dialog-title').textContent = entry.data.name; $('stock-error').hidden = true;
+    renderStockHistory(); $('stock-dialog').showModal(); updateDisabled(); $('stock-quantity').focus();
   }
   function catalogFields() {
     const product = $('catalog-kind').value === 'product', tracked = product && $('catalog-track').checked;
     if (!product) $('catalog-track').checked = false;
     $('catalog-cost-field').hidden = !product || tracked;
     $('catalog-reorder-field').hidden = !tracked;
-    $('catalog-stock-help').textContent = !product ? 'Services do not consume stock. Record optional labour or materials under Costs.' : tracked ? 'Record opening stock and purchase cost below after saving the item. Stock cost uses a moving weighted average and is frozen when a job is confirmed.' : 'This product has no stock balance. Enter its internal unit cost, or add a direct job cost later.';
+    $('catalog-stock-help').textContent = !product ? 'Services do not consume stock. Record optional labour or materials under Costs.' : tracked ? 'After saving, choose Receive / use stock on this product to record opening stock and its purchase cost. Stock cost uses a moving weighted average and is frozen when a job is confirmed.' : 'This product has no stock balance. Enter its internal unit cost, or add a direct job cost later.';
     updateDisabled();
   }
   function openCatalog(entry = null) {
@@ -319,6 +329,8 @@ export function createBusinessController(options) {
     await commit(entries); feedback(`${entries.length} saved item${entries.length === 1 ? '' : 's'} added as services to ${location()}. Edit any that are products.`);
   }));
   $('stock-kind').addEventListener('change', () => { const receiving = $('stock-kind').value === 'receive'; $('stock-cost-field').hidden = !receiving; $('stock-cost').required = receiving; updateDisabled(); });
+  $('stock-close').addEventListener('click', () => { if (!busy) $('stock-dialog').close(); });
+  $('stock-dialog').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
   $('stock-form').addEventListener('submit', event => { event.preventDefault(); run(async () => {
     const quantity = Number($('stock-quantity').value) * ($('stock-kind').value === 'use' ? -1 : 1);
     const input = { itemId: $('stock-item').value, date: $('stock-date').value, quantity, unitCostCents: quantity > 0 ? priceInCents($('stock-cost').value) : null, reason: $('stock-reason').value };
@@ -326,7 +338,7 @@ export function createBusinessController(options) {
     if (pendingStock && pendingStock.signature !== signature) throw new Error('Retry the unchanged stock movement first, or refresh records to check whether it was saved.');
     if (!pendingStock) pendingStock = { signature, entry: stockEntry(records, input) };
     await commit(pendingStock.entry); pendingStock = null;
-    $('stock-quantity').value = ''; $('stock-reason').value = ''; feedback(`Stock movement saved to ${location()}.`);
+    $('stock-quantity').value = ''; $('stock-reason').value = ''; $('stock-dialog').close(); feedback(`Stock movement saved to ${location()}.`);
   }); });
   $('cost-add').addEventListener('click', () => openCost());
   $('cost-cancel').addEventListener('click', closeCost);
@@ -376,7 +388,7 @@ export function createBusinessController(options) {
   function reset() {
     for (const id of ['catalog-form', 'cost-form']) { $(id).reset(); $(id).hidden = true; }
     $('stock-form').reset(); $('stock-date').value = singaporeDate(); $('stock-cost-field').hidden = false; $('stock-cost').required = true;
-    $('business-confirm-dialog').close(); pending = null; pendingStock = null; catalogId = null; costId = null; costOriginal = null; jobDraftId = null;
+    $('business-confirm-dialog').close(); $('stock-dialog').close(); pending = null; pendingStock = null; catalogId = null; costId = null; costOriginal = null; jobDraftId = null;
     scope = ''; source = null; refresh(true);
   }
   refresh(true);
