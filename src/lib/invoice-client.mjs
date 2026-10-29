@@ -572,13 +572,12 @@ function applyFeatures() {
   const tracked = !!businessUI?.records().some(r => r.type === 'catalog' && r.data.active && r.data.trackStock);
   $('quick-items').hidden = !catalog; $('job-details').hidden = !pnl && !(catalog && tracked); $('add-job-cost').hidden = !pnl;
   $('feature-catalog').checked = catalog; $('feature-pnl').checked = pnl;
-  $('more-features').hidden = catalog && pnl; $('business-backup').hidden = !catalog && !pnl;
+  $('business-backup').hidden = !catalog && !pnl;
   const off = view => (view === 'catalog' && !catalog) || (['costs', 'reports'].includes(view) && !pnl);
   if (off(previousView)) { previousView = 'invoice'; $('settings-done').firstChild.textContent = 'Back to invoice'; }
   if (off(activeView)) showView('invoice', false);
 }
 for (const name of OPTIONAL_FEATURES) $(`feature-${name}`).addEventListener('change', event => { features = { ...features, [name]: event.target.checked }; saveFeatures(features); applyFeatures(); });
-$('more-features').addEventListener('click', () => { showView('settings'); $('feature-settings').focus(); });
 $('settings-button').addEventListener('click', () => activeView === 'settings' ? finishSettings() : showView('settings'));
 $('settings-done').addEventListener('click', finishSettings);
 function clearFieldError(input) {
