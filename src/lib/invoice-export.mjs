@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { formatMoney, invoiceTotal, lineTotal, priceInCents, validateInvoice, displayDate, sellerHeaderLines } from "./invoice.mjs";
+import { formatMoney, invoiceTotal, invoiceSubtotal, invoiceDiscount, lineDiscount, lineTotal, priceInCents, validateInvoice, displayDate, sellerHeaderLines } from "./invoice.mjs";
 import { normalizeDesign } from './invoice-design.mjs';
 import { loadSignatureImage } from './invoice-signature.mjs';
 
@@ -94,7 +94,8 @@ async function renderInvoice(invoice, asJpg) {
   const terms = invoice.seller.terms.trim() ? wrap(paragraph(invoice.seller.terms), W - 2 * M, 8, italic) : [];
   const signature = paragraph(invoice.seller.signature);
   const signatureSpace = signatureImage ? 48 : signature ? 28 : 0;
-  const bodyLimit = Math.min(H - 143, H - 124 - terms.length * 11) - signatureSpace;
+  const totalsExtra = invoiceDiscount(invoice) > 0 ? 44 : 0;
+  const bodyLimit = Math.min(H - 143, H - 124 - terms.length * 11) - signatureSpace - totalsExtra;
 
   async function letterhead() {
     const headingWidth = W - 2 * M;
@@ -170,6 +171,7 @@ async function renderInvoice(invoice, asJpg) {
   await firstPage();
   for (const [index, item] of invoice.items.entries()) {
     const lines = wrap(item.description.trim(), COL[2] - COL[1] - 14, 10.5);
+    if (lineDiscount(item) > 0) lines.push(`Discount: -${formatMoney(lineDiscount(item))}`);
     await ensureRows(lines.length);
     await draw(String(index + 1), (COL[0] + COL[1]) / 2, y + 6, 9, regular, accent, "center");
     await draw(String(Number(item.quantity)), (COL[2] + COL[3]) / 2, y + 6, 10, regular, ink, "center");
@@ -184,7 +186,14 @@ async function renderInvoice(invoice, asJpg) {
 
   for (const [index, record] of pages.entries()) {
     page = record.page;
-    const bottom = record.bodyBottom;
+    let bottom = record.bodyBottom;
+    if (index === pages.length - 1 && totalsExtra) {
+      for (const [label, value] of [['Subtotal', formatMoney(invoiceSubtotal(invoice))], ['Discount', `-${formatMoney(invoiceDiscount(invoice))}`]]) {
+        await draw(label, COL[4] - 9, bottom + 6, 10, regular, accent, 'right');
+        await draw(value, COL[5] - 7, bottom + 6, fit(value, COL[5] - COL[4] - 14, 10, regular), regular, ink, 'right');
+        bottom += 22;
+      }
+    }
     if (index === pages.length - 1) {
       rule(COL[4], bottom, COL[4], bottom + 27);
       rule(COL[5], bottom, COL[5], bottom + 27);

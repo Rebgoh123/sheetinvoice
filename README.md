@@ -8,7 +8,7 @@ Free, open-source invoicing on phone and desktop, backed by your own private Goo
 
 1. Use **Connect Google Sheet** at the top, then select an existing SheetInvoice workbook or create a private one. Other spreadsheet layouts are not supported.
 2. Add your **Business details** and choose **Save & start invoicing**.
-3. Enter a customer and items, then **Save to Sheet** or **Save & preview PDF/JPG**. New invoices are unpaid. Use **Past transactions** to preview, edit, mark paid or delete saved records.
+3. Enter a customer and items, optionally choose **Add discount** below an item to enter a fixed **Discount (SGD)**, then **Save to Sheet** or **Save & preview PDF/JPG**. Each discount is deducted once from that line’s quantity × unit price and cannot exceed that line’s amount. Saved invoices, exports and confirmed P&L revenue use the discounted total. New invoices are unpaid. Use **Past transactions** to preview, edit, mark paid or delete saved records.
 
 You can also **Preview PDF/JPG** without connecting Google. **Draft saved on this device** means the current draft is remembered in this browser; **Invoice record saved to your Google Sheet** confirms a Sheet save. Downloading a file is separate from saving a record, and downloaded-only invoices do not appear in Past transactions.
 
@@ -117,7 +117,7 @@ The default address is `https://OWNER.github.io/REPOSITORY/`. Override `PUBLIC_S
 - Device storage remembers the current draft, business defaults, design, account/Sheet identifiers and business books (including confirmed job/customer snapshots, stock values and costs). Anyone using the same browser profile can see this data. A short-lived access token uses tab session storage, readable by scripts on the same website origin. The full Google invoice history and generated files remain in memory.
 - **Disconnect** or **Clear this device’s data** removes remembered data without deleting saved Sheet records. Device storage is not a backup. Deleting a transaction adds a deletion revision; earlier Sheet rows remain for recovery and numbering.
 - No analytics, ads or paid tier. Google receives API traffic; the static host may log ordinary page requests. See the [full privacy notice](https://rebgoh123.github.io/sheetinvoice/privacy/); forks should update it for their deployment.
-- SGD and Singapore date/phone defaults; up to 40 invoice lines; 100 rows are read from an older Saved items tab. No tax, deposits or discounts. Archive to a new workbook before 10,000 rows per tab.
+- SGD and Singapore date/phone defaults; up to 40 invoice lines; 100 rows are read from an older Saved items tab. No tax, deposits or percentage discounts. Archive to a new workbook before 10,000 rows per tab.
 - Invoice numbering is not reserved across devices. Conflict checks protect saved revisions, but avoid editing the same invoice simultaneously; customer updates are last-write-wins.
 
 ## Source guide

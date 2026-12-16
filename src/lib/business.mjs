@@ -1,4 +1,4 @@
-import { invoiceTotal, priceInCents, validateInvoice, singaporeDate } from './invoice.mjs';
+import { invoiceTotal, invoiceDiscount, lineDiscount, priceInCents, validateInvoice, singaporeDate } from './invoice.mjs';
 
 export const BUSINESS_TAB = 'Business ledger';
 export const BUSINESS_HEADER = ['Entry ID', 'Revision ID', 'Saved at', 'Type', 'Record JSON'];
@@ -24,9 +24,12 @@ export function validateBusinessRecord(record) {
   if (record.type === 'sale') valid = validBusinessDate(d.date) && uuid(d.invoiceId) && d.invoiceId === record.id && text(d.number, 70, true) && text(d.customer, 120, true)
     && integer(d.revenueCents) && typeof d.active === 'boolean' && Array.isArray(d.lines) && d.lines.length > 0 && d.lines.length <= 40
     && d.lines.every(line => (line.catalogId === null || uuid(line.catalogId)) && ['service', 'product'].includes(line.kind) && text(line.description, 240, true)
+      && integer(line.discountCents ?? 0, 0, line.quantity * line.priceCents)
       && integer(line.quantity, 1, 999) && integer(line.priceCents, 0, 999_999_999) && (line.costCents === null || integer(line.costCents))
       && typeof line.tracked === 'boolean' && (!line.tracked || (line.kind === 'product' && line.catalogId !== null && line.costCents !== null)))
-    && d.revenueCents === d.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
+    && integer(d.discountCents ?? 0)
+    && (!d.lines.some(line => line.discountCents !== undefined) || (d.discountCents ?? 0) === d.lines.reduce((sum, line) => sum + (line.discountCents ?? 0), 0))
+    && d.revenueCents === d.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0) - (d.discountCents ?? 0);
   if (!valid || JSON.stringify(d).length > 45000) throw new Error(`Invalid ${record.type} record. Check its dates, quantities and amounts.`);
   return record;
 }
@@ -193,10 +196,10 @@ export function saleEntry(records, { id, invoice, date }) {
       if (costCents !== null) allocation.remainingCost -= costCents;
     }
     return { catalogId: line.catalogId || null, kind: allocation?.kind || 'service', description: line.description.trim(), quantity,
-      priceCents: priceInCents(line.price), costCents, tracked: allocation?.tracked || false };
+      priceCents: priceInCents(line.price), discountCents: lineDiscount(line), costCents, tracked: allocation?.tracked || false };
   });
   const draft = { date: invoice.date, status: invoice.status, customer: structuredClone(invoice.customer), items: structuredClone(invoice.items), notes: invoice.notes };
-  const entry = businessEntry('sale', { date, invoiceId: id, number: invoice.number.trim(), customer: invoice.customer.name.trim(), revenueCents: invoiceTotal(invoice), lines, active: true, draft }, previous, id);
+  const entry = businessEntry('sale', { date, invoiceId: id, number: invoice.number.trim(), customer: invoice.customer.name.trim(), revenueCents: invoiceTotal(invoice), discountCents: invoiceDiscount(invoice), lines, active: true, draft }, previous, id);
   applyBusinessEntry(records, entry);
   return entry;
 }

@@ -254,3 +254,22 @@ test('a batch of ledger entries is checked in order and retries skip rows alread
   assert.throws(() => planBusinessSave(wb, [r]), /active product/);
   assert.throws(() => planBusinessSave({ ...wb, businessRows: Array(9998) }, [p, item()]), /full/);
 });
+
+test('discounted confirmations reduce revenue, retain stock costs and reopen with the discount', () => {
+  const p = product(); let records = add([p], receipt([p], p, 5, 1000));
+  const inv = invoice([{ ...line(p, 2), discount: '10.25' }]);
+  const sale = confirm(records, inv); records = add(records, sale);
+  assert.equal(sale.data.discountCents, 1025);
+  assert.equal(normalizeInvoice({ ...newInvoice({ name: 'Demo Services' }), ...sale.data.draft }).items[0].discount, '10.25');
+  assert.equal(monthlyProfit(records, '2026-10').revenue, 4975);
+  assert.equal(monthlyProfit(records, '2026-10').itemCosts, 2000);
+  const updated = confirm(records, { ...inv, items: [{ ...inv.items[0], discount: '60' }] }, sale.id); records = add(records, updated);
+  assert.equal(monthlyProfit(records, '2026-10').revenue, 0);
+  assert.deepEqual(inventoryBalances(records).get(p.id), { quantity: 3, costCents: 3000 });
+  assert.throws(() => businessEntry('sale', { ...updated.data, discountCents: -1 }, updated), /Invalid sale/);
+  assert.throws(() => businessEntry('sale', { ...updated.data, revenueCents: 1 }, updated), /Invalid sale/);
+  const legacy = structuredClone(sale); delete legacy.data.discountCents;
+  legacy.data.lines.forEach(line => { delete line.discountCents; });
+  legacy.data.revenueCents = 6000;
+  assert.doesNotThrow(() => validateBusinessBook([p, receipt([p], p, 5, 1000), legacy]));
+});

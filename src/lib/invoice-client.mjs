@@ -1,5 +1,5 @@
 import {
-  MAX_ITEMS, SELLER_FIELDS, newInvoice, normalizeInvoice, normalizeSeller, sameSeller, validateSeller, invoiceTotal, lineTotal,
+  MAX_ITEMS, SELLER_FIELDS, newInvoice, normalizeInvoice, normalizeSeller, sameSeller, validateSeller, invoiceTotal, invoiceSubtotal, invoiceDiscount, lineDiscount, discountError, lineTotal,
   formatMoney, displayDate, validateInvoice, invoiceSummary, whatsappUrl, invoiceFilename, priceInCents,
   nextInvoiceNumber, invoiceNumberStartError, sellerHeaderLines,
 } from "./invoice.mjs";
@@ -161,6 +161,7 @@ function readForm() {
     description: row.querySelector(".item-description").value,
     quantity: row.querySelector(".item-quantity").value,
     price: row.querySelector(".item-price").value,
+    discount: row.querySelector(".item-discount").value,
   }));
 }
 function persist() {
@@ -304,7 +305,7 @@ function renderTextPreview(snapshot) {
   const body = table.createTBody();
   for (const item of snapshot.items) {
     const row = body.insertRow();
-    for (const value of [item.description, item.quantity, formatMoney(priceInCents(item.price)), formatMoney(lineTotal(item))]) row.insertCell().textContent = value;
+    for (const value of [item.description + (lineDiscount(item) > 0 ? `\nDiscount: -${formatMoney(lineDiscount(item))}` : ''), item.quantity, formatMoney(priceInCents(item.price)), formatMoney(lineTotal(item))]) row.insertCell().textContent = value;
   }
   const tableScroll = document.createElement('div'); tableScroll.className = 'iv-text-table'; tableScroll.tabIndex = 0;
   tableScroll.setAttribute('role', 'region'); tableScroll.setAttribute('aria-label', 'Invoice item details');
@@ -316,6 +317,10 @@ function renderTextPreview(snapshot) {
     const term = document.createElement('dt'), description = document.createElement('dd');
     term.textContent = label; description.textContent = value; footer.append(term, description);
   };
+  if (invoiceDiscount(snapshot) > 0) {
+    addFooter('Subtotal', formatMoney(invoiceSubtotal(snapshot)));
+    addFooter('Discount', `-${formatMoney(invoiceDiscount(snapshot))}`);
+  }
   addFooter('Total (SGD)', formatMoney(invoiceTotal(snapshot)));
   if (snapshot.status !== 'paid') addFooter('Payment instructions', snapshot.seller.payment);
   addFooter('Notes', snapshot.notes); addFooter('Invoice footer', snapshot.seller.terms);
@@ -361,12 +366,27 @@ function renderItems(focusIndex) {
   const container = $("items"); container.replaceChildren();
   invoice.items.forEach((item, index) => {
     const row = $("item-template").content.firstElementChild.cloneNode(true);
-    for (const key of ['description', 'quantity', 'price']) {
+    for (const key of ['description', 'quantity', 'price', 'discount']) {
       const input = row.querySelector(`.item-${key}`);
-      input.id = `item-${key}-${index}`; input.name = `items[${index}][${key}]`; input.value = item[key];
+      input.id = `item-${key}-${index}`; input.name = `items[${index}][${key}]`; input.value = item[key] ?? '';
       input.setAttribute('aria-label', `${key} for item ${index + 1}`);
       row.querySelector(`.${key}-label`).htmlFor = input.id;
     }
+    const discountSection = row.querySelector('.iv-line-discount'), addDiscount = row.querySelector('.add-discount'), discountInput = row.querySelector('.item-discount');
+    discountSection.id = `item-discount-controls-${index}`;
+    addDiscount.setAttribute('aria-controls', discountSection.id);
+    addDiscount.setAttribute('aria-label', `Add discount for item ${index + 1}`);
+    row.querySelector('.remove-discount').setAttribute('aria-label', `Remove discount for item ${index + 1}`);
+    const showDiscount = visible => {
+      discountSection.hidden = !visible; addDiscount.hidden = visible;
+      addDiscount.setAttribute('aria-expanded', String(visible));
+    };
+    showDiscount(!!item.discount);
+    addDiscount.addEventListener('click', () => { showDiscount(true); discountInput.focus(); });
+    row.querySelector('.remove-discount').addEventListener('click', () => {
+      discountInput.value = ''; discountInput.setCustomValidity(''); clearFieldError(discountInput);
+      showDiscount(false); changed(); addDiscount.focus();
+    });
     const remove = row.querySelector(".remove-item");
     if (item.catalogId) {
       const linked = businessUI?.item(item.catalogId), info = row.querySelector('.item-catalog-info');
@@ -390,7 +410,16 @@ function updateTotals() {
     const total = lineTotal(item);
     $('items').children[index].querySelector('.line-total strong').textContent = total === null ? '—' : formatMoney(total);
   });
-  $('action-total').textContent = formatMoney(invoiceTotal(invoice));
+  let invalidDiscount = false;
+  invoice.items.forEach((item, index) => {
+    const input = $('items').children[index].querySelector('.item-discount');
+    const message = discountError(item);
+    input.setCustomValidity(message); updateFieldError(input);
+    invalidDiscount ||= !!message;
+  });
+  $('invoice-subtotal-row').hidden = !invoiceDiscount(invoice);
+  $('invoice-subtotal').textContent = formatMoney(invoiceSubtotal(invoice));
+  $('action-total').textContent = invalidDiscount ? '—' : formatMoney(invoiceTotal(invoice));
   updateSaveLines();
 }
 function updateSaveLines() {
