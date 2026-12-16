@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { formatMoney, invoiceTotal, invoiceSubtotal, invoiceDiscount, lineTotal, priceInCents, validateInvoice, displayDate, sellerHeaderLines } from "./invoice.mjs";
+import { formatMoney, invoiceTotal, invoiceSubtotal, invoiceDiscount, lineDiscount, lineTotal, priceInCents, validateInvoice, displayDate, sellerHeaderLines } from "./invoice.mjs";
 import { normalizeDesign } from './invoice-design.mjs';
 import { loadSignatureImage } from './invoice-signature.mjs';
 
@@ -171,6 +171,7 @@ async function renderInvoice(invoice, asJpg) {
   await firstPage();
   for (const [index, item] of invoice.items.entries()) {
     const lines = wrap(item.description.trim(), COL[2] - COL[1] - 14, 10.5);
+    if (lineDiscount(item) > 0) lines.push(`Discount: -${formatMoney(lineDiscount(item))}`);
     await ensureRows(lines.length);
     await draw(String(index + 1), (COL[0] + COL[1]) / 2, y + 6, 9, regular, accent, "center");
     await draw(String(Number(item.quantity)), (COL[2] + COL[3]) / 2, y + 6, 10, regular, ink, "center");

@@ -47,9 +47,10 @@ test('optional tool choices are remembered, ignore junk and are cleared with dev
 });
 
 test('device drafts preserve discounts across reload and reset starts without one', () => {
-  const store = storage(), invoice = { ...newInvoice(), discount: '12.35' };
+  const store = storage(), invoice = newInvoice();
+  invoice.items[0].discount = '12.35';
   assert.equal(saveDevice({ invoice }, store), true);
-  assert.equal(loadDevice(store).invoice.discount, '12.35');
+  assert.equal(loadDevice(store).invoice.items[0].discount, '12.35');
   saveDevice({ invoice: newInvoice() }, store);
-  assert.equal(loadDevice(store).invoice.discount, '');
+  assert.equal(loadDevice(store).invoice.items[0].discount, '');
 });

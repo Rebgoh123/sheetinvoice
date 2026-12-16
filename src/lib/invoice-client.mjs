@@ -1,5 +1,5 @@
 import {
-  MAX_ITEMS, SELLER_FIELDS, newInvoice, normalizeInvoice, normalizeSeller, sameSeller, validateSeller, invoiceTotal, invoiceSubtotal, invoiceDiscount, discountError, lineTotal,
+  MAX_ITEMS, SELLER_FIELDS, newInvoice, normalizeInvoice, normalizeSeller, sameSeller, validateSeller, invoiceTotal, invoiceSubtotal, invoiceDiscount, lineDiscount, discountError, lineTotal,
   formatMoney, displayDate, validateInvoice, invoiceSummary, whatsappUrl, invoiceFilename, priceInCents,
   nextInvoiceNumber, invoiceNumberStartError, sellerHeaderLines,
 } from "./invoice.mjs";
@@ -145,7 +145,6 @@ function fillForm() {
   $("invoice-date").value = invoice.date;
   $('payment-status').checked = invoice.status === 'paid';
   $("notes").value = invoice.notes;
-  $("invoice-discount").value = invoice.discount ?? "";
   $('saved-customer').value = customerId || '';
   customerMode = customerId || (!invoice.customer.name.trim() && workbook?.customers.length) ? 'saved' : 'new';
   updateCustomerControls();
@@ -157,12 +156,12 @@ function readForm() {
   invoice.date = $("invoice-date").value;
   invoice.status = $('payment-status').checked ? 'paid' : 'unpaid';
   invoice.notes = $("notes").value;
-  invoice.discount = $("invoice-discount").value;
   invoice.items = [...$("items").children].map((row, index) => ({
     ...invoice.items[index],
     description: row.querySelector(".item-description").value,
     quantity: row.querySelector(".item-quantity").value,
     price: row.querySelector(".item-price").value,
+    discount: row.querySelector(".item-discount").value,
   }));
 }
 function persist() {
@@ -306,7 +305,7 @@ function renderTextPreview(snapshot) {
   const body = table.createTBody();
   for (const item of snapshot.items) {
     const row = body.insertRow();
-    for (const value of [item.description, item.quantity, formatMoney(priceInCents(item.price)), formatMoney(lineTotal(item))]) row.insertCell().textContent = value;
+    for (const value of [item.description + (lineDiscount(item) > 0 ? `\nDiscount: -${formatMoney(lineDiscount(item))}` : ''), item.quantity, formatMoney(priceInCents(item.price)), formatMoney(lineTotal(item))]) row.insertCell().textContent = value;
   }
   const tableScroll = document.createElement('div'); tableScroll.className = 'iv-text-table'; tableScroll.tabIndex = 0;
   tableScroll.setAttribute('role', 'region'); tableScroll.setAttribute('aria-label', 'Invoice item details');
@@ -367,9 +366,9 @@ function renderItems(focusIndex) {
   const container = $("items"); container.replaceChildren();
   invoice.items.forEach((item, index) => {
     const row = $("item-template").content.firstElementChild.cloneNode(true);
-    for (const key of ['description', 'quantity', 'price']) {
+    for (const key of ['description', 'quantity', 'price', 'discount']) {
       const input = row.querySelector(`.item-${key}`);
-      input.id = `item-${key}-${index}`; input.name = `items[${index}][${key}]`; input.value = item[key];
+      input.id = `item-${key}-${index}`; input.name = `items[${index}][${key}]`; input.value = item[key] ?? '';
       input.setAttribute('aria-label', `${key} for item ${index + 1}`);
       row.querySelector(`.${key}-label`).htmlFor = input.id;
     }
@@ -396,12 +395,16 @@ function updateTotals() {
     const total = lineTotal(item);
     $('items').children[index].querySelector('.line-total strong').textContent = total === null ? '—' : formatMoney(total);
   });
-  const discountMessage = discountError(invoice);
-  $('invoice-discount').setCustomValidity(discountMessage);
-  updateFieldError($('invoice-discount'));
-  $('invoice-subtotal-row').hidden = !invoice.discount;
+  let invalidDiscount = false;
+  invoice.items.forEach((item, index) => {
+    const input = $('items').children[index].querySelector('.item-discount');
+    const message = discountError(item);
+    input.setCustomValidity(message); updateFieldError(input);
+    invalidDiscount ||= !!message;
+  });
+  $('invoice-subtotal-row').hidden = !invoiceDiscount(invoice);
   $('invoice-subtotal').textContent = formatMoney(invoiceSubtotal(invoice));
-  $('action-total').textContent = discountMessage ? '—' : formatMoney(invoiceTotal(invoice));
+  $('action-total').textContent = invalidDiscount ? '—' : formatMoney(invoiceTotal(invoice));
   updateSaveLines();
 }
 function updateSaveLines() {

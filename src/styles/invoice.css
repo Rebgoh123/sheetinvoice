@@ -345,3 +345,7 @@ body { margin:0; }
   .invoice-app .iv-item .line-total { display:flex; align-items:center; justify-content:flex-end; min-height:43px; }
   .invoice-app .iv-item .iv-remove { min-height:43px; }
 }
+
+.invoice-app .iv-line-discount { margin-top:10px; max-width:240px; }
+.invoice-app .iv-item .iv-line-discount label { display:block; font-size:11px; }
+.invoice-app .iv-line-discount .field-help { display:block; margin-top:5px; }

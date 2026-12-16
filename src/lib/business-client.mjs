@@ -1,4 +1,4 @@
-import { formatMoney, invoiceDiscount, priceInCents, singaporeDate } from './invoice.mjs';
+import { formatMoney, invoiceDiscount, lineDiscount, priceInCents, singaporeDate } from './invoice.mjs';
 import { businessEntry, expenseEntry, saleEntry, stockEntry, inventoryBalances, monthlyProfit, validateBusinessBook, legacyCatalogEntries } from './business.mjs';
 import { loadBusinessBook, saveBusinessBook, commitDeviceEntry } from './business-storage.mjs';
 
@@ -262,7 +262,7 @@ export function createBusinessController(options) {
     else if (!sale && lastInvoiceDate !== draft.invoice.date && $('job-date').value === lastInvoiceDate) $('job-date').value = draft.invoice.date;
     jobDraftId = draft.id; lastInvoiceDate = draft.invoice.date;
     const changed = sale?.data.active && (invoiceDiscount(draft.invoice) !== (sale.data.discountCents ?? 0) || $('job-date').value !== sale.data.date || draft.invoice.number.trim() !== sale.data.number || draft.invoice.customer.name.trim() !== sale.data.customer || draft.invoice.items.length !== sale.data.lines.length || draft.invoice.items.some((line, i) => {
-      const saved = sale.data.lines[i]; return !saved || (line.catalogId || null) !== saved.catalogId || line.description.trim() !== saved.description || Number(line.quantity) !== saved.quantity || priceInCents(line.price) !== saved.priceCents;
+      const saved = sale.data.lines[i]; return !saved || (line.catalogId || null) !== saved.catalogId || line.description.trim() !== saved.description || Number(line.quantity) !== saved.quantity || priceInCents(line.price) !== saved.priceCents || lineDiscount(line) !== (saved.discountCents ?? 0);
     }));
     $('job-status').textContent = sale?.data.active
       ? `${changed ? 'Changes not yet confirmed. ' : ''}P&L and stock use the confirmation for ${sale.data.date} in ${scope === 'local' ? 'this device’s records' : 'your Sheet'}.${changed ? ' Review updated confirmation to apply your changes.' : ' Revenue is counted once; payment status is separate.'}`
