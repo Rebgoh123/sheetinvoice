@@ -4,6 +4,8 @@ import InvoiceForm from '../components/InvoiceForm.astro';
 import TransactionHistory from '../components/TransactionHistory.astro';
 import InvoiceSettings from '../components/InvoiceSettings.astro';
 import InvoicePreview from '../components/InvoicePreview.astro';
+import BusinessPanels from '../components/BusinessPanels.astro';
+import GoogleSheetConnection from '../components/GoogleSheetConnection.astro';
 import '../styles/invoice.css';
 const title = 'SheetInvoice';
 const canonical = Astro.site ? new URL(import.meta.env.BASE_URL, Astro.site).href : null;
@@ -31,21 +33,28 @@ const googleConfig = {
     <div class="iv-shell">
       <header class="iv-header">
         <div class="iv-brand">SheetInvoice<span>YOUR SHEET. YOUR INVOICES.</span></div>
-        <div class="iv-account"><span id="connection-status" class="iv-connection" role="status"><span aria-hidden="true"></span><span id="connection-label">Not connected</span></span><button id="settings-button" class="iv-icon-button" type="button" aria-label="Settings" aria-controls="settings-panel" aria-expanded="false"><Icon name="settings" /><span>Settings</span></button></div>
+        <div class="iv-account"><button id="settings-button" class="iv-icon-button" type="button" aria-label="Settings" aria-controls="settings-panel" aria-expanded="false"><Icon name="settings" /><span>Settings</span></button></div>
       </header>
+      <GoogleSheetConnection />
       <nav class="iv-tabs" role="tablist" aria-label="Invoices">
         <button id="invoice-tab" class="iv-tab" type="button" role="tab" aria-controls="invoice-panel" aria-selected="true"><Icon name="invoice" />Invoice</button>
-        <button id="history-tab" class="iv-tab" type="button" role="tab" aria-controls="history-panel" aria-selected="false"><Icon name="history" />Past transactions<span id="history-count" class="iv-tab-count" hidden></span></button>
+        <button id="history-tab" class="iv-tab" type="button" role="tab" aria-label="Past transactions" aria-controls="history-panel" aria-selected="false"><Icon name="history" /><span class="iv-tab-full">Past transactions</span><span class="iv-tab-short" aria-hidden="true">History</span><span id="history-count" class="iv-tab-count" hidden></span></button>
+        <button id="catalog-tab" class="iv-tab" hidden type="button" role="tab" aria-label="Services &amp; products" aria-controls="catalog-panel" aria-selected="false"><Icon name="catalog" /><span class="iv-tab-full">Services &amp; products</span><span class="iv-tab-short" aria-hidden="true">Catalog</span></button>
+        <button id="costs-tab" class="iv-tab" hidden type="button" role="tab" aria-controls="costs-panel" aria-selected="false"><Icon name="costs" />Costs</button>
+        <button id="reports-tab" class="iv-tab" hidden type="button" role="tab" aria-controls="reports-panel" aria-selected="false"><Icon name="reports" />P&amp;L</button>
       </nav>
       <main id="main" class="iv-main">
         <noscript><p class="notice">Enable JavaScript to create invoices.</p></noscript>
         <script id="invoice-google-config" type="application/json" is:inline set:html={JSON.stringify(googleConfig).replaceAll('<', '\\u003c')} />
         <p id="google-error" class="notice" role="alert" tabindex="-1" hidden></p>
         <div id="invoice-app" hidden>
+          <p id="business-error" class="notice" role="alert" tabindex="-1" hidden></p>
+          <p id="business-feedback" class="iv-feedback" role="status" hidden></p>
           <InvoiceForm />
           <TransactionHistory />
           <InvoiceSettings />
           <InvoicePreview />
+          <BusinessPanels />
           <dialog id="replace-draft" class="iv-dialog" aria-labelledby="replace-draft-heading" aria-describedby="replace-draft-description"><h2 id="replace-draft-heading">Switch invoice?</h2><p id="replace-draft-description"></p><div class="sheet-actions"><button id="cancel-edit" class="iv-button" type="button" autofocus>Cancel</button><button id="confirm-edit" class="iv-button iv-primary" type="button">Replace draft &amp; edit</button></div></dialog>
         </div>
       </main>

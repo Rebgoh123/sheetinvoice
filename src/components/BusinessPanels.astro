@@ -1,0 +1,96 @@
+---
+import Icon from './InvoiceIcon.astro';
+import { COST_CATEGORIES } from '../lib/business.mjs';
+---
+<section id="catalog-panel" class="iv-panel" role="tabpanel" aria-labelledby="catalog-tab" hidden>
+  <div class="iv-title-row"><div><h1>Services &amp; products</h1><p class="field-help">Save what you sell once, then tap it on any invoice. Products can optionally track stock.</p></div><button id="catalog-add" class="iv-button iv-primary" type="button"><Icon name="plus" />Add service or product</button></div>
+  <p id="legacy-items-hint" class="notice" role="status" hidden><span id="legacy-items-text"></span> <button id="legacy-items-import" class="iv-text-button" type="button">Add them as services</button></p>
+  <p id="business-import-hint" class="field-help" hidden>Your device-only business records are separate from this Sheet. <button id="business-import-device" class="iv-text-button" type="button">Import device records</button></p>
+  <form id="catalog-form" class="business-editor" hidden>
+    <h2 id="catalog-form-heading">New service or product</h2>
+    <div class="business-form-grid">
+      <div><label for="catalog-name">Name</label><input id="catalog-name" maxlength="120" required /></div>
+      <div><label for="catalog-price">Price (SGD, optional)</label><input id="catalog-price" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" placeholder="Enter on each invoice" /></div>
+    </div>
+    <details id="catalog-more" class="iv-notes"><summary>More options</summary>
+      <div class="business-form-grid">
+        <div><label for="catalog-kind">Type</label><select id="catalog-kind"><option value="service">Service</option><option value="product">Product</option></select></div>
+        <div><label for="catalog-unit">Unit</label><input id="catalog-unit" maxlength="30" value="job" required /></div>
+        <div><label for="catalog-sku">Code / SKU (optional)</label><input id="catalog-sku" maxlength="40" /></div>
+        <div id="catalog-cost-field" hidden><label for="catalog-cost">Unit cost (SGD, optional)</label><input id="catalog-cost" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" placeholder="Internal cost" /></div>
+      </div>
+      <label class="iv-paid-check business-stock-check"><input id="catalog-track" type="checkbox" />Track stock for this product</label>
+      <p id="catalog-stock-help" class="field-help">Services do not consume stock. Record optional labour or materials under Costs.</p>
+      <div id="catalog-reorder-field" class="iv-field" hidden><label for="catalog-reorder">Low-stock threshold</label><input id="catalog-reorder" type="number" min="0" max="1000000" step="1" value="0" /></div>
+      <p class="field-help">Internal costs never appear on the customer’s invoice. For tracked products, record purchase cost with Receive / use stock after saving.</p>
+    </details>
+    <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Save</button><button id="catalog-cancel" class="iv-text-button" type="button">Cancel</button></div>
+  </form>
+  <div class="business-list-heading"><h2>Saved services &amp; products</h2><label class="iv-paid-check"><input id="catalog-show-archived" type="checkbox" />Show archived</label></div>
+  <p id="catalog-empty" class="iv-empty">Add a service to start invoicing, or a product to track its cost and stock.</p>
+  <ul id="catalog-list" class="business-record-list" aria-label="Services and products"></ul>
+
+</section>
+
+<section id="costs-panel" class="iv-panel" role="tabpanel" aria-labelledby="costs-tab" hidden>
+  <div class="iv-title-row"><div><h1>Costs</h1><p class="field-help">Record job costs and operating expenses by the date incurred.</p></div><button id="cost-add" class="iv-button iv-primary" type="button"><Icon name="plus" />Add cost</button></div>
+  <form id="cost-form" class="business-editor" hidden>
+    <h2 id="cost-form-heading">New cost</h2>
+    <div class="business-form-grid">
+      <div><label for="cost-description">Description</label><input id="cost-description" maxlength="240" required /></div>
+      <div><label for="cost-date">Date incurred</label><input id="cost-date" type="date" required /></div>
+      <div><label for="cost-amount">Amount (SGD)</label><input id="cost-amount" type="number" inputmode="decimal" min="0.01" max="9999999.99" step="0.01" required /></div>
+      <div><label for="cost-group">Cost type</label><select id="cost-group"><option value="operating">Operating expense</option><option value="job">Direct job cost</option></select></div>
+      <div><label for="cost-category">Category</label><select id="cost-category">{COST_CATEGORIES.map(value => <option value={value}>{value}</option>)}</select></div>
+      <div><label for="cost-supplier">Supplier / payee (optional)</label><input id="cost-supplier" maxlength="120" /></div>
+      <div id="cost-job-field" hidden><label for="cost-job">Link to job (optional)</label><select id="cost-job"><option value="">Unassigned job cost</option></select></div>
+    </div>
+    <p class="field-help">Record stock purchases in Services &amp; products, where their cost is recognised when sold or used. Add labour and other costs here once. Owner drawings and loan principal are not expenses.</p>
+    <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Save cost</button><button id="cost-cancel" class="iv-text-button" type="button">Cancel</button></div>
+  </form>
+  <div class="business-list-heading"><h2>Recorded costs</h2><label class="iv-paid-check"><input id="cost-show-removed" type="checkbox" />Show removed</label></div>
+  <p id="costs-empty" class="iv-empty">No costs recorded. Add an expense or link a direct cost to a job.</p>
+  <ul id="cost-list" class="business-record-list" aria-label="Recorded business costs"></ul>
+</section>
+
+<section id="reports-panel" class="iv-panel" role="tabpanel" aria-labelledby="reports-tab" hidden>
+  <div class="iv-title-row"><div><h1>Monthly P&amp;L</h1><p class="field-help">Confirmed jobs and incurred costs · SGD</p></div><button id="pnl-export" class="iv-button" type="button"><Icon name="download" />Export CSV</button></div>
+  <div class="business-report-controls"><div><label for="pnl-month">Reporting month</label><input id="pnl-month" type="month" required /></div></div>
+  <p id="pnl-warning" class="notice" role="status" hidden></p>
+  <div id="pnl-content">
+    <dl class="business-profit-cards"><div><dt>Revenue</dt><dd id="pnl-revenue">S$0.00</dd></div><div><dt>Direct costs</dt><dd id="pnl-direct">S$0.00</dd></div><div><dt>Gross profit</dt><dd id="pnl-gross">S$0.00</dd></div><div><dt>Operating profit / loss</dt><dd id="pnl-profit">S$0.00</dd></div></dl>
+    <p class="field-help business-report-basis">Revenue uses confirmed job/sale dates, including unpaid invoices. Costs use their incurred dates. Drafts, downloads and unsold stock purchases do not count as profit or expenses.</p>
+    <table class="business-statement"><caption>Profit and loss for <span id="pnl-period"></span></caption><tbody>
+      <tr><th scope="row">Sales revenue</th><td id="pnl-sales-total"></td></tr>
+      <tr><th scope="row">Product costs on confirmed sales</th><td id="pnl-item-costs"></td></tr>
+      <tr><th scope="row">Stock used / written off</th><td id="pnl-stock-costs"></td></tr>
+      <tr><th scope="row">Other direct job costs</th><td id="pnl-job-costs"></td></tr>
+      <tr class="business-subtotal"><th scope="row">Gross profit</th><td id="pnl-gross-total"></td></tr>
+      <tr><th scope="row">Operating expenses</th><td id="pnl-operating"></td></tr>
+      <tr class="business-subtotal"><th scope="row">Operating profit / loss</th><td id="pnl-profit-total"></td></tr>
+    </tbody></table>
+    <p class="field-help">Accrual management report before tax and financing costs. Profit reflects recorded costs only. Tax, interest and depreciation are not calculated automatically. Use one consistent tax treatment for the amounts you enter.</p>
+    <details class="iv-notes business-report-detail" open><summary>Confirmed sales &amp; jobs</summary><label class="iv-paid-check"><input id="pnl-show-reversed" type="checkbox" />Show reversed confirmations</label><ul id="pnl-jobs" class="business-record-list" aria-label="Confirmed sales and jobs"></ul><p id="pnl-no-jobs" class="field-help">No confirmed jobs in this month. Confirm a sale or job from the Invoice tab.</p></details>
+    <details class="iv-notes business-report-detail"><summary>Costs by category</summary><ul id="pnl-categories" class="business-record-list" aria-label="Monthly cost categories"></ul></details>
+  </div>
+</section>
+
+<dialog id="stock-dialog" class="iv-dialog business-stock-dialog" aria-labelledby="stock-dialog-title">
+  <div class="iv-title-row"><h2 id="stock-dialog-title">Stock</h2><button id="stock-close" class="iv-text-button" type="button">Close<Icon name="close" /></button></div>
+  <p id="stock-on-hand" class="field-help"></p>
+  <p id="stock-error" class="notice" role="alert" tabindex="-1" hidden></p>
+  <form id="stock-form" class="business-editor">
+    <div hidden><label for="stock-item">Tracked product</label><select id="stock-item" required><option value="">Choose a product</option></select></div>
+    <div class="business-form-grid">
+      <div><label for="stock-kind">Movement</label><select id="stock-kind"><option value="receive">Receive stock</option><option value="use">Stock used / lost</option></select></div>
+      <div><label for="stock-date">Movement date</label><input id="stock-date" type="date" required /></div>
+      <div><label for="stock-quantity">Quantity</label><input id="stock-quantity" type="number" inputmode="numeric" min="1" max="1000000" step="1" required /></div>
+      <div id="stock-cost-field"><label for="stock-cost">Purchase cost per unit (SGD)</label><input id="stock-cost" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" required /></div>
+      <div><label for="stock-reason">Reason / reference</label><input id="stock-reason" maxlength="300" placeholder="Opening stock, supplier receipt or job reference" required /></div>
+    </div>
+    <p class="field-help">Stock can’t go below zero. Fix mistakes with a new movement.</p>
+    <div class="sheet-actions"><button class="iv-button iv-primary" type="submit">Record stock movement</button></div>
+  </form>
+  <details class="iv-notes"><summary>Stock history</summary><ul id="stock-history" class="business-record-list" aria-label="Stock movements"></ul></details>
+</dialog>
+<dialog id="business-confirm-dialog" class="iv-dialog" aria-labelledby="business-confirm-title"><h2 id="business-confirm-title">Confirm sale or job?</h2><p id="business-confirm-description" class="field-help"></p><ul id="business-confirm-lines" class="business-confirm-lines"></ul><p id="business-confirm-warning" class="notice" hidden></p><div class="sheet-actions"><button id="business-confirm-cancel" class="iv-button" type="button" autofocus>Cancel</button><button id="business-confirm-save" class="iv-button iv-primary" type="button">Confirm</button></div></dialog>

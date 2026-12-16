@@ -17,7 +17,7 @@ function script(url) {
 
 export async function prepareGoogle(config, onToken, onError) {
   if (!/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(config.clientId || '')) {
-    throw new SheetsError('Google connection needs its one-time website setup. You can still make a PDF below.', 'configuration');
+    throw new SheetsError('Google Sheet connection is unavailable on this website. You can still preview and download invoices.', 'configuration');
   }
   await script('https://accounts.google.com/gsi/client');
   return window.google.accounts.oauth2.initTokenClient({
