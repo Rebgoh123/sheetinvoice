@@ -1,4 +1,4 @@
-import { invoiceTotal, priceInCents, validateInvoice, singaporeDate } from './invoice.mjs';
+import { invoiceTotal, invoiceDiscount, priceInCents, validateInvoice, singaporeDate } from './invoice.mjs';
 
 export const BUSINESS_TAB = 'Business ledger';
 export const BUSINESS_HEADER = ['Entry ID', 'Revision ID', 'Saved at', 'Type', 'Record JSON'];
@@ -26,7 +26,8 @@ export function validateBusinessRecord(record) {
     && d.lines.every(line => (line.catalogId === null || uuid(line.catalogId)) && ['service', 'product'].includes(line.kind) && text(line.description, 240, true)
       && integer(line.quantity, 1, 999) && integer(line.priceCents, 0, 999_999_999) && (line.costCents === null || integer(line.costCents))
       && typeof line.tracked === 'boolean' && (!line.tracked || (line.kind === 'product' && line.catalogId !== null && line.costCents !== null)))
-    && d.revenueCents === d.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
+    && integer(d.discountCents ?? 0)
+    && d.revenueCents === d.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0) - (d.discountCents ?? 0);
   if (!valid || JSON.stringify(d).length > 45000) throw new Error(`Invalid ${record.type} record. Check its dates, quantities and amounts.`);
   return record;
 }
@@ -195,8 +196,8 @@ export function saleEntry(records, { id, invoice, date }) {
     return { catalogId: line.catalogId || null, kind: allocation?.kind || 'service', description: line.description.trim(), quantity,
       priceCents: priceInCents(line.price), costCents, tracked: allocation?.tracked || false };
   });
-  const draft = { date: invoice.date, status: invoice.status, customer: structuredClone(invoice.customer), items: structuredClone(invoice.items), notes: invoice.notes };
-  const entry = businessEntry('sale', { date, invoiceId: id, number: invoice.number.trim(), customer: invoice.customer.name.trim(), revenueCents: invoiceTotal(invoice), lines, active: true, draft }, previous, id);
+  const draft = { date: invoice.date, status: invoice.status, customer: structuredClone(invoice.customer), items: structuredClone(invoice.items), discount: invoice.discount ?? '', notes: invoice.notes };
+  const entry = businessEntry('sale', { date, invoiceId: id, number: invoice.number.trim(), customer: invoice.customer.name.trim(), revenueCents: invoiceTotal(invoice), discountCents: invoiceDiscount(invoice), lines, active: true, draft }, previous, id);
   applyBusinessEntry(records, entry);
   return entry;
 }

@@ -1,5 +1,5 @@
 import {
-  MAX_ITEMS, SELLER_FIELDS, newInvoice, normalizeInvoice, normalizeSeller, sameSeller, validateSeller, invoiceTotal, lineTotal,
+  MAX_ITEMS, SELLER_FIELDS, newInvoice, normalizeInvoice, normalizeSeller, sameSeller, validateSeller, invoiceTotal, invoiceSubtotal, invoiceDiscount, discountError, lineTotal,
   formatMoney, displayDate, validateInvoice, invoiceSummary, whatsappUrl, invoiceFilename, priceInCents,
   nextInvoiceNumber, invoiceNumberStartError, sellerHeaderLines,
 } from "./invoice.mjs";
@@ -145,6 +145,7 @@ function fillForm() {
   $("invoice-date").value = invoice.date;
   $('payment-status').checked = invoice.status === 'paid';
   $("notes").value = invoice.notes;
+  $("invoice-discount").value = invoice.discount ?? "";
   $('saved-customer').value = customerId || '';
   customerMode = customerId || (!invoice.customer.name.trim() && workbook?.customers.length) ? 'saved' : 'new';
   updateCustomerControls();
@@ -156,6 +157,7 @@ function readForm() {
   invoice.date = $("invoice-date").value;
   invoice.status = $('payment-status').checked ? 'paid' : 'unpaid';
   invoice.notes = $("notes").value;
+  invoice.discount = $("invoice-discount").value;
   invoice.items = [...$("items").children].map((row, index) => ({
     ...invoice.items[index],
     description: row.querySelector(".item-description").value,
@@ -316,6 +318,10 @@ function renderTextPreview(snapshot) {
     const term = document.createElement('dt'), description = document.createElement('dd');
     term.textContent = label; description.textContent = value; footer.append(term, description);
   };
+  if (invoiceDiscount(snapshot) > 0) {
+    addFooter('Subtotal', formatMoney(invoiceSubtotal(snapshot)));
+    addFooter('Discount', `-${formatMoney(invoiceDiscount(snapshot))}`);
+  }
   addFooter('Total (SGD)', formatMoney(invoiceTotal(snapshot)));
   if (snapshot.status !== 'paid') addFooter('Payment instructions', snapshot.seller.payment);
   addFooter('Notes', snapshot.notes); addFooter('Invoice footer', snapshot.seller.terms);
@@ -390,7 +396,12 @@ function updateTotals() {
     const total = lineTotal(item);
     $('items').children[index].querySelector('.line-total strong').textContent = total === null ? '—' : formatMoney(total);
   });
-  $('action-total').textContent = formatMoney(invoiceTotal(invoice));
+  const discountMessage = discountError(invoice);
+  $('invoice-discount').setCustomValidity(discountMessage);
+  updateFieldError($('invoice-discount'));
+  $('invoice-subtotal-row').hidden = !invoice.discount;
+  $('invoice-subtotal').textContent = formatMoney(invoiceSubtotal(invoice));
+  $('action-total').textContent = discountMessage ? '—' : formatMoney(invoiceTotal(invoice));
   updateSaveLines();
 }
 function updateSaveLines() {

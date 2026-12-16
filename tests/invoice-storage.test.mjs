@@ -45,3 +45,11 @@ test('optional tool choices are remembered, ignore junk and are cleared with dev
   forgetDevice(keyed, false);
   assert.deepEqual(loadFeatures(store), {});
 });
+
+test('device drafts preserve discounts across reload and reset starts without one', () => {
+  const store = storage(), invoice = { ...newInvoice(), discount: '12.35' };
+  assert.equal(saveDevice({ invoice }, store), true);
+  assert.equal(loadDevice(store).invoice.discount, '12.35');
+  saveDevice({ invoice: newInvoice() }, store);
+  assert.equal(loadDevice(store).invoice.discount, '');
+});

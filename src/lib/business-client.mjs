@@ -1,4 +1,4 @@
-import { formatMoney, priceInCents, singaporeDate } from './invoice.mjs';
+import { formatMoney, invoiceDiscount, priceInCents, singaporeDate } from './invoice.mjs';
 import { businessEntry, expenseEntry, saleEntry, stockEntry, inventoryBalances, monthlyProfit, validateBusinessBook, legacyCatalogEntries } from './business.mjs';
 import { loadBusinessBook, saveBusinessBook, commitDeviceEntry } from './business-storage.mjs';
 
@@ -261,7 +261,7 @@ export function createBusinessController(options) {
     if (jobDraftId !== draft.id || !$('job-date').value) $('job-date').value = sale?.data.date || draft.invoice.date || singaporeDate();
     else if (!sale && lastInvoiceDate !== draft.invoice.date && $('job-date').value === lastInvoiceDate) $('job-date').value = draft.invoice.date;
     jobDraftId = draft.id; lastInvoiceDate = draft.invoice.date;
-    const changed = sale?.data.active && ($('job-date').value !== sale.data.date || draft.invoice.number.trim() !== sale.data.number || draft.invoice.customer.name.trim() !== sale.data.customer || draft.invoice.items.length !== sale.data.lines.length || draft.invoice.items.some((line, i) => {
+    const changed = sale?.data.active && (invoiceDiscount(draft.invoice) !== (sale.data.discountCents ?? 0) || $('job-date').value !== sale.data.date || draft.invoice.number.trim() !== sale.data.number || draft.invoice.customer.name.trim() !== sale.data.customer || draft.invoice.items.length !== sale.data.lines.length || draft.invoice.items.some((line, i) => {
       const saved = sale.data.lines[i]; return !saved || (line.catalogId || null) !== saved.catalogId || line.description.trim() !== saved.description || Number(line.quantity) !== saved.quantity || priceInCents(line.price) !== saved.priceCents;
     }));
     $('job-status').textContent = sale?.data.active

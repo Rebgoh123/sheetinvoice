@@ -74,6 +74,7 @@ export function newInvoice(seller, now = new Date(), design) {
     status: "unpaid",
     customer: { name: "", phone: "", address: "" },
     items: [{ description: "", quantity: "1", price: "" }],
+    discount: "",
     notes: "",
     seller: normalizeSeller(seller),
     design: normalizeDesign(design),
@@ -125,7 +126,14 @@ export function lineTotal(item) {
   return cents * Number(quantity);
 }
 
-export const invoiceTotal = (invoice) => invoice.items.reduce((sum, item) => sum + (lineTotal(item) ?? 0), 0);
+export const invoiceSubtotal = invoice => (Array.isArray(invoice.items) ? invoice.items : []).reduce((sum, item) => sum + (lineTotal(item) ?? 0), 0);
+export const invoiceDiscount = invoice => invoice.discount === undefined || invoice.discount === '' ? 0 : priceInCents(invoice.discount);
+export function discountError(invoice) {
+  const discount = invoiceDiscount(invoice);
+  if (discount === null || (invoice.discount !== undefined && typeof invoice.discount !== 'string')) return 'Enter a discount of 0 or more with up to two decimal places.';
+  return discount > invoiceSubtotal(invoice) ? 'Discount cannot exceed the item subtotal.' : '';
+}
+export const invoiceTotal = invoice => invoiceSubtotal(invoice) - (invoiceDiscount(invoice) ?? 0);
 export const formatMoney = cents => `${cents < 0 ? '-' : ''}S$${moneyFormatter.format(Math.abs(cents) / 100)}`;
 export const displayDate = date => displayDateFormatter.format(new Date(`${date}T12:00:00+08:00`));
 
@@ -154,6 +162,7 @@ export function validateInvoice(invoice) {
     if (!bounded(item.description, 240)) errors.push(`Item ${index + 1}: enter a description (up to 240 characters).`);
     if (lineTotal(item) === null) errors.push(`Item ${index + 1}: use a quantity from 1 to 999 and a price with up to two decimal places.`);
   });
+  if (discountError(invoice)) errors.push(discountError(invoice));
   for (const [value, max, label] of [
     [invoice.customer?.address, 400, "Service address"], [invoice.customer?.phone, 40, "Customer phone"],
     [invoice.notes, 1200, "Notes"],
@@ -170,7 +179,9 @@ function standardInvoiceSummary(invoice) {
     `Hi ${invoice.customer.name.trim()},`, "",
     `Invoice ${invoice.number} | ${displayDate(invoice.date)}`,
     ...itemSummary(invoice),
-    "", `Total: ${formatMoney(invoiceTotal(invoice))}`,
+    "",
+    ...(invoiceDiscount(invoice) > 0 ? [`Subtotal: ${formatMoney(invoiceSubtotal(invoice))}`, `Discount: -${formatMoney(invoiceDiscount(invoice))}`] : []),
+    `Total: ${formatMoney(invoiceTotal(invoice))}`,
     `Payment status: ${invoice.status === 'paid' ? 'Paid' : 'Unpaid'}`,
     ...(invoice.status !== 'paid' && invoice.seller.payment.trim() ? ["", invoice.seller.payment.trim()] : []),
     "", "Please see the invoice for details.", `Thank you, ${invoice.seller.name.trim()}.`,
@@ -218,6 +229,7 @@ export function invoiceFilename(invoice, format = 'pdf', page = null) {
 // Only restore the shape we own, with length limits; stored data never becomes HTML.
 export function normalizeInvoice(source, { preserveLegacyLabels = true } = {}) {
   if (!source || !Array.isArray(source.items)) return null;
+  if (source.discount !== undefined && (typeof source.discount !== 'string' || source.discount.length > 10)) return null;
   if (source.status !== undefined && !['unpaid', 'paid'].includes(source.status)) return null;
   const take = (value, max, fallback = "") => typeof value === "string" ? value.slice(0, max) : fallback;
   return {
@@ -231,6 +243,7 @@ export function normalizeInvoice(source, { preserveLegacyLabels = true } = {}) {
     design: normalizeDesign(source.design),
     items: source.items.slice(0, MAX_ITEMS).map((item) => ({ description: take(item?.description, 240), quantity: take(item?.quantity, 3, "1"), price: take(item?.price, 10),
       ...(typeof item?.catalogId === 'string' && /^[a-f0-9-]{36}$/i.test(item.catalogId) ? { catalogId: item.catalogId } : {}) })),
+    discount: source.discount ?? "",
     notes: take(source.notes, 1200),
   };
 }
