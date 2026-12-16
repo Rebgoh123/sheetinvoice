@@ -8,7 +8,7 @@ Free, open-source invoicing on phone and desktop, backed by your own private Goo
 
 1. Use **Connect Google Sheet** at the top, then select an existing SheetInvoice workbook or create a private one. Other spreadsheet layouts are not supported.
 2. Add your **Business details** and choose **Save & start invoicing**.
-3. Enter a customer and items, optionally add a fixed **Discount (SGD)** below each item, then **Save to Sheet** or **Save & preview PDF/JPG**. Each discount is deducted once from that line’s quantity × unit price and cannot exceed that line’s amount. Saved invoices, exports and confirmed P&L revenue use the discounted total. New invoices are unpaid. Use **Past transactions** to preview, edit, mark paid or delete saved records.
+3. Enter a customer and items, optionally choose **Add discount** below an item to enter a fixed **Discount (SGD)**, then **Save to Sheet** or **Save & preview PDF/JPG**. Each discount is deducted once from that line’s quantity × unit price and cannot exceed that line’s amount. Saved invoices, exports and confirmed P&L revenue use the discounted total. New invoices are unpaid. Use **Past transactions** to preview, edit, mark paid or delete saved records.
 
 You can also **Preview PDF/JPG** without connecting Google. **Draft saved on this device** means the current draft is remembered in this browser; **Invoice record saved to your Google Sheet** confirms a Sheet save. Downloading a file is separate from saving a record, and downloaded-only invoices do not appear in Past transactions.
 

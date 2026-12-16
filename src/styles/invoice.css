@@ -346,6 +346,8 @@ body { margin:0; }
   .invoice-app .iv-item .iv-remove { min-height:43px; }
 }
 
-.invoice-app .iv-line-discount { margin-top:10px; max-width:240px; }
+.invoice-app .iv-line-discount { margin-top:8px; }
 .invoice-app .iv-item .iv-line-discount label { display:block; font-size:11px; }
-.invoice-app .iv-line-discount .field-help { display:block; margin-top:5px; }
+.invoice-app .iv-discount-controls { display:flex; align-items:center; gap:12px; }
+.invoice-app .iv-discount-controls .item-discount { width:110px; font-size:12px; }
+.invoice-app .add-discount { font-size:11px; }

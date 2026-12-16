@@ -372,6 +372,21 @@ function renderItems(focusIndex) {
       input.setAttribute('aria-label', `${key} for item ${index + 1}`);
       row.querySelector(`.${key}-label`).htmlFor = input.id;
     }
+    const discountSection = row.querySelector('.iv-line-discount'), addDiscount = row.querySelector('.add-discount'), discountInput = row.querySelector('.item-discount');
+    discountSection.id = `item-discount-controls-${index}`;
+    addDiscount.setAttribute('aria-controls', discountSection.id);
+    addDiscount.setAttribute('aria-label', `Add discount for item ${index + 1}`);
+    row.querySelector('.remove-discount').setAttribute('aria-label', `Remove discount for item ${index + 1}`);
+    const showDiscount = visible => {
+      discountSection.hidden = !visible; addDiscount.hidden = visible;
+      addDiscount.setAttribute('aria-expanded', String(visible));
+    };
+    showDiscount(!!item.discount);
+    addDiscount.addEventListener('click', () => { showDiscount(true); discountInput.focus(); });
+    row.querySelector('.remove-discount').addEventListener('click', () => {
+      discountInput.value = ''; discountInput.setCustomValidity(''); clearFieldError(discountInput);
+      showDiscount(false); changed(); addDiscount.focus();
+    });
     const remove = row.querySelector(".remove-item");
     if (item.catalogId) {
       const linked = businessUI?.item(item.catalogId), info = row.querySelector('.item-catalog-info');
