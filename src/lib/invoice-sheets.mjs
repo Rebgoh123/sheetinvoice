@@ -1,4 +1,4 @@
-import { SELLER_FIELDS, normalizeSeller, normalizeSavedItem, normalizeInvoice, validateInvoice, validateSeller, invoiceTotal, lineTotal, whatsappNumber, invoiceNumberStartError, messageTemplateFromPrefix } from './invoice.mjs';
+import { SELLER_FIELDS, normalizeSeller, normalizeSavedItem, normalizeInvoice, validateInvoice, validateSeller, invoiceTotal, lineTotal, priceInCents, whatsappNumber, invoiceNumberStartError, messageTemplateFromPrefix } from './invoice.mjs';
 import { DESIGN_SETTINGS, normalizeDesign, validateDesign } from './invoice-design.mjs';
 import { BUSINESS_TAB, BUSINESS_HEADER, parseBusinessRows, applyBusinessEntry, validateBusinessBook } from './business.mjs';
 
@@ -154,7 +154,7 @@ export function planSave(workbook, { id, revision, baseRevision, customerId, inv
   if (invoiceJson.length > 50000) throw new SheetsError('This invoice is too large for one Sheet record. Shorten the item descriptions or notes, or use a smaller signature image.', 'validation');
   const requests = [writeRow(workbook.tabs.Customers, [nextCustomerId, snapshot.customer.name.trim(), snapshot.customer.phone.trim(), snapshot.customer.address.trim(), savedAt], index < 0 ? null : index + 1),
     writeRow(workbook.tabs.Invoices, [id, revision, savedAt, snapshot.number, snapshot.date, nextCustomerId, snapshot.customer.name.trim(), invoiceTotal(snapshot), `[${snapshot.status.toUpperCase()}] ${snapshot.items.map(item => item.description).join('; ')}`, invoiceJson])];
-  requests.push({ appendCells: { sheetId: workbook.tabs['Invoice items'], fields: 'userEnteredValue', rows: snapshot.items.map((item, index) => row([id, revision, index + 1, item.description, Number(item.quantity), lineTotal({ ...item, quantity: '1' }), lineTotal(item)])) } });
+  requests.push({ appendCells: { sheetId: workbook.tabs['Invoice items'], fields: 'userEnteredValue', rows: snapshot.items.map((item, index) => row([id, revision, index + 1, item.description, Number(item.quantity), priceInCents(item.price), lineTotal(item)])) } });
   return { requests, customerId: nextCustomerId };
 }
 

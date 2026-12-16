@@ -48,7 +48,7 @@ test('discounted PDF generation supports short and multi-page invoices', async (
   const { PDFDocument } = await import('pdf-lib');
   const invoice = draft('5.25');
   assert.equal((await PDFDocument.load(await generateInvoicePdf(invoice))).getPageCount(), 1);
-  invoice.items = Array.from({ length: 40 }, (_, i) => ({ description: `Service ${i + 1} `.repeat(15), quantity: '1', price: '10.10' }));
+  invoice.items = Array.from({ length: 40 }, (_, i) => ({ description: `Service ${i + 1} `.repeat(15), quantity: '1', price: '10.10', discount: '0.25' }));
   assert.ok((await PDFDocument.load(await generateInvoicePdf(invoice))).getPageCount() > 1);
 });
 

@@ -230,7 +230,7 @@ export function invoiceFilename(invoice, format = 'pdf', page = null) {
 // Only restore the shape we own, with length limits; stored data never becomes HTML.
 export function normalizeInvoice(source, { preserveLegacyLabels = true } = {}) {
   if (!source || !Array.isArray(source.items)) return null;
-  if (source.items.some(item => item?.discount !== undefined && (typeof item.discount !== 'string' || item.discount.length > 10))) return null;
+  if (source.items.some(item => item?.discount !== undefined && typeof item.discount !== 'string')) return null;
   if (source.status !== undefined && !['unpaid', 'paid'].includes(source.status)) return null;
   const take = (value, max, fallback = "") => typeof value === "string" ? value.slice(0, max) : fallback;
   return {
@@ -242,7 +242,7 @@ export function normalizeInvoice(source, { preserveLegacyLabels = true } = {}) {
       phoneLabel: source.seller?.phoneLabel ?? '', registrationLabel: source.seller?.registrationLabel ?? 'Registration',
     } : {}) }),
     design: normalizeDesign(source.design),
-    items: source.items.slice(0, MAX_ITEMS).map((item) => ({ description: take(item?.description, 240), quantity: take(item?.quantity, 3, "1"), price: take(item?.price, 10), discount: take(item?.discount, 10),
+    items: source.items.slice(0, MAX_ITEMS).map((item) => ({ description: take(item?.description, 240), quantity: take(item?.quantity, 3, "1"), price: take(item?.price, 10), discount: take(item?.discount, 11),
       ...(typeof item?.catalogId === 'string' && /^[a-f0-9-]{36}$/i.test(item.catalogId) ? { catalogId: item.catalogId } : {}) })),
     notes: take(source.notes, 1200),
   };

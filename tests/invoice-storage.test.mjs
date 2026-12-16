@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadDevice, saveDevice, loadFeatures, saveFeatures, forgetDevice } from '../src/lib/invoice-storage.mjs';
-import { newInvoice } from '../src/lib/invoice.mjs';
+import { newInvoice, validateInvoice } from '../src/lib/invoice.mjs';
 
 const storage = () => {
   const values = new Map();
@@ -53,4 +53,18 @@ test('device drafts preserve discounts across reload and reset starts without on
   assert.equal(loadDevice(store).invoice.items[0].discount, '12.35');
   saveDevice({ invoice: newInvoice() }, store);
   assert.equal(loadDevice(store).invoice.items[0].discount, '');
+});
+
+
+test('an oversized discount does not discard the rest of the saved draft on reload', () => {
+  const store = storage(), invoice = newInvoice({ name: 'Test business' });
+  invoice.customer.name = 'Customer to retain';
+  invoice.items[0] = { description: 'Service to retain', quantity: '2', price: '85', discount: '10000000000000000000' };
+  assert.equal(saveDevice({ invoice, dirty: true }, store), true);
+  const restored = loadDevice(store);
+  assert.ok(restored);
+  assert.equal(restored.invoice.customer.name, 'Customer to retain');
+  assert.equal(restored.invoice.items[0].description, 'Service to retain');
+  assert.equal(restored.invoice.items[0].discount, '10000000000');
+  assert.ok(validateInvoice(restored.invoice).some(error => /discount/i.test(error)));
 });

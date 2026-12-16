@@ -290,3 +290,15 @@ test('discount survives Sheet save, reload, payment update and confirmed ledger 
   assert.equal(monthlyProfit(wb.businessRecords, month).revenue, 8765);
   assert.equal(wb.businessRecords.find(r => r.type === 'sale').data.draft.items[0].discount, '12.35');
 });
+
+
+test('Sheet item rows retain the original unit price when a line discount exceeds one unit price', async () => {
+  for (const [discount, netCents] of [['12.35', 15765], ['100', 7000]]) {
+    const google = googleFixture(), client = google.client();
+    const wb = await client.create('Discount unit price test', { name: 'QA Services' });
+    const invoice = draft([{ description: 'Service', quantity: '2', price: '85', discount }]);
+    await client.save(wb.id, { id: crypto.randomUUID(), revision: crypto.randomUUID(), baseRevision: null, invoice });
+    const row = google.tab('Invoice items').rows.at(-1);
+    assert.deepEqual(row.slice(4, 7), [2, 8500, netCents]);
+  }
+});
