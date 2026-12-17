@@ -420,6 +420,7 @@ function updateTotals() {
   $('invoice-subtotal-row').hidden = !invoiceDiscount(invoice);
   $('invoice-subtotal').textContent = formatMoney(invoiceSubtotal(invoice));
   $('action-total').textContent = invalidDiscount ? '—' : formatMoney(invoiceTotal(invoice));
+  updateSavedItemTags();
   updateSaveLines();
 }
 function updateSaveLines() {
@@ -442,7 +443,54 @@ function saveLine(index) {
     if (current && !current.catalogId && current.description.trim() === line.description.trim()) { current.catalogId = entry.id; renderItems(); changed(); }
   });
 }
-function isBlankItem(item) { return !item.description.trim() && !item.price.trim() && item.quantity === '1'; }
+function isBlankItem(item) { return !item.description.trim() && !item.price.trim() && !item.discount && item.quantity === '1'; }
+
+function matchesSavedItem(line, item) {
+  return !line.catalogId && line.description.trim() === item.description && priceInCents(line.price) === priceInCents(item.price)
+    && /^\d{1,3}$/.test(line.quantity) && Number(line.quantity) > 0;
+}
+
+let renderedSavedItems;
+function renderSavedItemTags() {
+  const items = workbook?.savedItems;
+  if (items !== renderedSavedItems) {
+    renderedSavedItems = items;
+    const tags = $('saved-item-tags');
+    tags.replaceChildren();
+    for (const item of items || []) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'iv-item-tag';
+      const name = document.createElement('span');
+      name.textContent = item.description;
+      const price = document.createElement('span');
+      price.className = 'iv-tag-price';
+      price.textContent = item.price ? formatMoney(priceInCents(item.price)) : '';
+      const count = document.createElement('span');
+      count.className = 'iv-tag-count';
+      count.hidden = true;
+      button.append(name, price, count);
+      button.addEventListener('click', () => addPickedItem(item, line => matchesSavedItem(line, item)));
+      tags.append(button);
+    }
+    $('saved-items-quick-picks').hidden = !items?.length;
+  }
+  updateSavedItemTags();
+}
+
+function updateSavedItemTags() {
+  const buttons = $('saved-item-tags').children;
+  const full = invoice.items.length >= MAX_ITEMS && !invoice.items.some(item => !item.catalogId && isBlankItem(item));
+  for (const [index, item] of (renderedSavedItems || []).entries()) {
+    const button = buttons[index];
+    const line = invoice.items.find(line => matchesSavedItem(line, item));
+    const quantity = line ? Number(line.quantity) : 0;
+    const count = button.querySelector('.iv-tag-count');
+    count.hidden = !quantity;
+    count.textContent = `×${quantity}`;
+    button.disabled = businessBusy || googleBusy || generating || (line ? quantity + Number(item.quantity) > 999 : full);
+  }
+}
 function renderOptionalTab(title, prefix, sectionId, warning) {
   $(sectionId).hidden = !workbook;
   const tab = workbook?.tabs[title], exists = Number.isInteger(tab), link = $(`edit-${prefix}`);
@@ -748,19 +796,25 @@ window.addEventListener('pageshow', event => {
   if (event.persisted && generated) { createExportUrls(); showExportPage(exportPage); }
 });
 function addBusinessItem(entry) {
+  const item = { catalogId: entry.id, description: entry.data.name, quantity: '1', price: entry.data.priceCents === null ? '' : (entry.data.priceCents / 100).toFixed(2) };
+  addPickedItem(item, line => line.catalogId === entry.id);
+}
+
+function addPickedItem(item, matches) {
   if (businessBusy || googleBusy || generating) return;
   readForm();
-  let index = invoice.items.findIndex(item => item.catalogId === entry.id);
+  let index = invoice.items.findIndex(matches);
   if (index >= 0) {
-    if (Number(invoice.items[index].quantity) >= 999) { errors(['An item can have at most 999 units on a line.']); return; }
-    invoice.items[index].quantity = String(Number(invoice.items[index].quantity) + 1);
+    const quantity = Number(invoice.items[index].quantity) + Number(item.quantity);
+    if (quantity > 999) { errors(['An item can have at most 999 units on a line.']); return; }
+    invoice.items[index].quantity = String(quantity);
   } else {
     index = invoice.items.findIndex(item => !item.catalogId && isBlankItem(item));
     if (index < 0) { if (invoice.items.length >= MAX_ITEMS) { errors([`Use at most ${MAX_ITEMS} invoice lines.`]); return; } index = invoice.items.length; }
-    invoice.items[index] = { catalogId: entry.id, description: entry.data.name, quantity: '1', price: entry.data.priceCents === null ? '' : (entry.data.priceCents / 100).toFixed(2) };
+    invoice.items[index] = { ...item };
   }
   renderItems(index); changed(); showView('invoice', false);
-  $('catalog-add-status').textContent = `${entry.data.name} added. Quantity ${invoice.items[index].quantity}. Total ${formatMoney(invoiceTotal(invoice))}.`;
+  $('catalog-add-status').textContent = `${item.description} added. Quantity ${invoice.items[index].quantity}. Total ${formatMoney(invoiceTotal(invoice))}.`;
 }
 function readBusinessInvoice() {
   readForm(); errors();
@@ -877,7 +931,7 @@ function updateCloudControls() {
   $('connection-summary').textContent = workbook ? workbook.name : restoringSession ? 'Reopening your saved Sheet connection…' : googleBusy ? 'Your Sheet connection is being prepared…' : googleUnavailable ? 'Google Sheet connection is unavailable on this website.' : sheets ? 'Select one Sheet for invoices, items, costs and P&L.' : recordWorkbookId ? `${recordWorkbookName ? `${recordWorkbookName} · ` : ''}Cached records · Reconnect before making changes.` : 'Device only · Connect to keep records in your Google Sheet.';
   $('history-filters').hidden = !workbook;
   renderSaveStatuses();
-  businessUI?.refresh(); applyFeatures(); updateSaveLines();
+  businessUI?.refresh(); applyFeatures(); renderSavedItemTags(); updateSaveLines();
 }
 function cloudError(error, { quiet = false, focus = true } = {}) {
   $('google-error').textContent = error.message || 'Google could not finish this action. Your draft is still here.';

@@ -22,9 +22,7 @@ Your draft is remembered on this device. When Google access expires, **Reconnect
 
 ## Services, products, costs and P&L (first version)
 
-This work is on `codex/services-inventory-pnl` for review. It has not been merged or published.
-
-1. In **Services & products**, create a **Service** or **Product**. Services do not use inventory. Products can optionally track stock; untracked products can have an internal unit cost. Typed invoice lines count as services. Workbooks with an older **Saved items** tab show a one-time prompt to add those rows as services.
+1. In **Services & products**, create a **Service** or **Product**. Services do not use inventory. Products can optionally track stock; untracked products can have an internal unit cost. Typed invoice lines count as services. Existing **Saved items** are still available as quick taps on the invoice. The **Services & products** tab also offers to import them as services.
 2. For tracked products, **Receive stock** with quantity, purchase cost per unit and a reference. Use this for opening stock too. **Stock used / lost** records material usage or write-offs at the moving weighted-average cost. Enter stock transactions in date order; backdated movements that would change earlier costing are rejected.
 3. Tap saved services and products on the invoice to add them (tap again for one more). Under **Stock, job costs & P&L**, choose the date the sale/job was earned and **Confirm sale / job**. Review the revenue and stock issues before confirming. Saving, previewing, downloading and marking paid do not confirm a job.
 4. In **Costs**, record incurred direct job costs (optionally linked to a job) or operating expenses. Edit, remove and restore costs as needed. Record tracked stock purchases in Services & products rather than expensing them again here.
