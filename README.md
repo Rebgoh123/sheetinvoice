@@ -4,6 +4,30 @@ Free, open-source invoicing on phone and desktop, backed by your own private Goo
 
 [Open SheetInvoice](https://rebgoh123.github.io/sheetinvoice/)
 
+## See how it works
+
+These screenshots use made-up sample records.
+
+**1. Create an invoice.** Pick a saved customer and tap the services or products to add.
+
+<img src="docs/screenshots/create-invoice.png" alt="New invoice form with a saved customer, tappable services and products, invoice lines and the total" width="700">
+
+**2. Preview, then share or download it** as a PDF or JPG.
+
+<img src="docs/screenshots/invoice-preview.png" alt="Finished invoice preview with PDF and JPG options and Share and Download buttons" width="700">
+
+**3. Track payments** in Past transactions.
+
+<img src="docs/screenshots/past-transactions.png" alt="Past transactions list with customer and payment filters, the total paid, and paid and unpaid invoices" width="700">
+
+**4. See your monthly profit** with the optional Costs & profit tool.
+
+<img src="docs/screenshots/profit-loss.png" alt="Monthly profit and loss report with revenue, costs, profit and confirmed jobs" width="700">
+
+**It works on your phone too.**
+
+<img src="docs/screenshots/phone-invoice.png" alt="Creating an invoice on a phone" width="280"> <img src="docs/screenshots/phone-history.png" alt="Past transactions on a phone" width="280">
+
 ## Get started
 
 1. Use **Connect Google Sheet** at the top, then select an existing SheetInvoice workbook or create a private one. Other spreadsheet layouts are not supported.
