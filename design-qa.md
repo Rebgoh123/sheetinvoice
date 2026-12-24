@@ -97,7 +97,7 @@ Captures use one image pixel per CSS pixel; no density resampling. Full-page inv
 
 **Validation:** 26 automated checks passed, including optional untracked product costs, rounding, frozen weighted costs, stale revisions, corrupted data, storage failure, legacy workbooks, atomic cloud confirmation planning and safe imports. Production build and whitespace checks passed. Browser error/warning log was empty at the final check.
 
-**Residual test gap:** this local build has no Google OAuth configuration. Live Google authorization, network retries and round-trip writes were not exercised against a real Sheet; cloud request planning and batching were tested with stubs. The first version assumes one stock operator at a time because Google Sheets cannot atomically compare revisions across browsers. These limits are documented in README; they are not claimed as live integration acceptance.
+**Residual test gap:** this local build has no Google OAuth configuration. Live Google authorization, network retries and round-trip writes were not exercised against a real Sheet; cloud request planning and batching were tested with stubs. The first version assumes one stock operator at a time because Google Sheets cannot atomically compare revisions across browsers. These limits are documented in the user guide (docs/guide.md); they are not claimed as live integration acceptance.
 
 **Implementation checklist:** complete. No actionable P0/P1/P2 findings remain within the local review scope. Temporary viewport overrides were reset. Final dashboard tab retained for review.
 
