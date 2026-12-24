@@ -15,7 +15,7 @@ import Icon from './InvoiceIcon.astro';
     <p id="paid-totals-empty" class="field-help" hidden>No paid invoices yet.</p>
     <table id="paid-months" class="business-statement"><caption>Paid per month</caption><thead><tr><th scope="col">Month</th><th scope="col">Invoices</th><th scope="col">Paid</th></tr></thead><tbody></tbody></table>
     <table id="paid-customers" class="business-statement"><caption>Paid per customer</caption><thead><tr><th scope="col">Customer</th><th scope="col">Invoices</th><th scope="col">Paid</th></tr></thead><tbody></tbody></table>
-    <p class="field-help">Months follow the date an invoice was marked paid. Invoices first saved as paid use their invoice date. Deleted invoices are not counted.</p>
+    <p class="field-help">Months follow each invoice’s Paid on date. Edit an invoice to change it. Older invoices without one use the date they were marked paid, or their invoice date if they were first saved as paid. Deleted invoices are not counted.</p>
   </details>
   <p id="history-summary" class="iv-history-summary" role="status" hidden></p>
   <div id="history-head" class="iv-history-head" aria-hidden="true" hidden><span>Invoice / date</span><span>Customer / service</span><span class="iv-right">Amount</span><span>Status</span><span></span></div>

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { paidTotals } from '../src/lib/invoice-totals.mjs';
 import { TABLES, WORKBOOK_VERSION, parseWorkbook, planSave, planDelete } from '../src/lib/invoice-sheets.mjs';
-import { newInvoice } from '../src/lib/invoice.mjs';
+import { newInvoice, normalizeInvoice, validateInvoice } from '../src/lib/invoice.mjs';
+import { saleEntry } from '../src/lib/business.mjs';
 
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const invoice = (number, date, price, status, name = 'Ann') => ({ ...newInvoice(), number, date, status,
@@ -64,4 +65,26 @@ test('customers sharing a name stay separate and use their current saved name', 
   const record = (id, customerId) => ({ id, customerId, paidOn: null, invoice: invoice(id, '2026-01-05', '10', 'paid', 'Old name') });
   const totals = paidTotals([record('a', '1'), record('b', '2')], [{ id: '1', name: 'Sam' }, { id: '2', name: 'Sam' }]);
   assert.deepEqual(totals.customers.map(({ id, name, total }) => [id, name, total]), [['1', 'Sam', 1000], ['2', 'Sam', 1000]]);
+});
+
+test('an entered payment date decides the month, whenever the invoice was issued or saved', () => {
+  const book = sheet(), paid = { ...invoice('A-1', '2026-01-28', '80', 'paid'), paidDate: '2026-02-03' };
+  book.save(1, paid, '2026-04-01T04:00:00Z');
+  assert.deepEqual(months(book.load()), [['2026-02', 8000, 1]]);
+  book.save(1, { ...paid, paidDate: '2026-03-09' }, '2026-05-01T04:00:00Z');
+  assert.deepEqual(months(book.load()), [['2026-03', 8000, 1]]);
+  book.remove(1, '2026-05-02T04:00:00Z');
+  book.save(1, { ...paid, paidDate: '2026-03-09' }, '2026-05-03T04:00:00Z');
+  assert.deepEqual(months(book.load()), [['2026-03', 8000, 1]]);
+});
+
+test('a paid invoice needs a real payment date, while older records without one stay valid', () => {
+  const paid = invoice('A-1', '2026-01-28', '80', 'paid');
+  assert.deepEqual(validateInvoice(paid), []);
+  assert.equal('paidDate' in normalizeInvoice(paid), false);
+  for (const paidDate of ['', '2026-02-30']) assert.deepEqual(validateInvoice({ ...paid, paidDate }), ['Choose the date this invoice was paid.']);
+  assert.equal(normalizeInvoice({ ...paid, paidDate: '2026-02-03' }).paidDate, '2026-02-03');
+  assert.equal('paidDate' in normalizeInvoice({ ...paid, status: 'unpaid', paidDate: '2026-02-03' }), false);
+  const sale = saleEntry([], { id: uuid(1), invoice: { ...paid, paidDate: '2026-02-03' }, date: '2026-01-28' });
+  assert.equal(sale.data.draft.paidDate, '2026-02-03');
 });

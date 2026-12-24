@@ -91,9 +91,9 @@ export function parseWorkbook(metadata, ranges) {
     }
     const invoice = normalizeInvoice(snapshot);
     if (invoice && !validateInvoice(invoice).length) {
-      // The first paid revision after an unpaid one dates the payment. Later edits, deletion and undo keep that date.
+      // Use the entered payment date. Older records have none: the first paid revision after an unpaid one dates them.
       const previous = payments.get(values[0]), paid = invoice.status === 'paid';
-      const paidOn = !paid || !previous ? null : previous.paid ? previous.paidOn : savedDate(values[2]);
+      const paidOn = !paid ? null : invoice.paidDate || (!previous ? null : previous.paid ? previous.paidOn : savedDate(values[2]));
       payments.set(values[0], { paid, paidOn });
       latest.set(values[0], { id: values[0], revision: values[1], customerId: values[5], savedAt: values[2], paidOn, invoice });
     }

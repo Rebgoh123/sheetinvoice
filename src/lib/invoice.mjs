@@ -177,6 +177,7 @@ export function whatsappNumber(value) {
   return /^[1-9]\d{7,14}$/.test(digits) ? digits : null;
 }
 
+const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 export function validateInvoice(invoice) {
   const errors = [];
   const bounded = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
@@ -184,7 +185,9 @@ export function validateInvoice(invoice) {
   errors.push(...validateSeller(invoice.seller));
   if (!bounded(invoice.number, 70) || /[\r\n]/.test(invoice.number)) errors.push("Enter an invoice number (up to 70 characters).");
   if (invoice.status !== undefined && !['unpaid', 'paid'].includes(invoice.status)) errors.push("Choose Unpaid or Paid for the payment status.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(invoice.date) || !Number.isFinite(Date.parse(invoice.date)) || new Date(invoice.date).toISOString().slice(0, 10) !== invoice.date) errors.push("Choose a valid invoice date.");
+  if (!validDate(invoice.date)) errors.push("Choose a valid invoice date.");
+  // Invoices saved before payment dates existed have no paidDate and stay valid.
+  if (invoice.status === 'paid' && invoice.paidDate !== undefined && !validDate(invoice.paidDate)) errors.push('Choose the date this invoice was paid.');
   if (whatsappNumber(invoice.customer?.phone ?? "") === null) errors.push("Enter a valid WhatsApp number, or leave it blank. Include the country code for numbers outside Singapore.");
   if (!Array.isArray(invoice.items) || !invoice.items.length || invoice.items.length > MAX_ITEMS) {
     errors.push(`Add between 1 and ${MAX_ITEMS} invoice items.`);
@@ -264,7 +267,7 @@ export function normalizeInvoice(source, { preserveLegacyLabels = true } = {}) {
   const take = (value, max, fallback = "") => typeof value === "string" ? value.slice(0, max) : fallback;
   return {
     number: take(source.number, 70), date: take(source.date, 10),
-    status: source.status || 'unpaid',
+    status: source.status || 'unpaid', ...(source.status === 'paid' && typeof source.paidDate === 'string' ? { paidDate: take(source.paidDate, 10) } : {}),
     customer: { name: take(source.customer?.name, 120), phone: take(source.customer?.phone, 40), address: take(source.customer?.address, 400) },
     seller: normalizeSeller({ ...source.seller, ...(preserveLegacyLabels ? {
       // Historical snapshots predate configurable labels; retain their printed wording.

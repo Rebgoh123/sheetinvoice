@@ -1,7 +1,7 @@
 import {
   MAX_ITEMS, SELLER_FIELDS, newInvoice, normalizeInvoice, normalizeSeller, sameSeller, validateSeller, invoiceTotal, invoiceSubtotal, invoiceDiscount, lineDiscount, discountError, lineTotal,
   formatMoney, displayDate, validateInvoice, invoiceSummary, whatsappUrl, invoiceFilename, priceInCents,
-  continueInvoiceNumber, isRandomNumber, invoiceNumberStartError, sellerHeaderLines,
+  continueInvoiceNumber, isRandomNumber, invoiceNumberStartError, sellerHeaderLines, singaporeDate,
 } from "./invoice.mjs";
 import { InvoiceSheets, DESIGN_TAB } from './invoice-sheets.mjs';
 import { normalizeDesign } from './invoice-design.mjs';
@@ -9,7 +9,7 @@ import { prepareSignatureImage } from './invoice-signature.mjs';
 import { prepareGoogle, preparePicker, chooseSheet } from './invoice-google.mjs';
 import { loadDevice, saveDevice, forgetDevice, FORGET_KEY, loadGoogleSession, saveGoogleSession, clearGoogleSession, loadFeatures, saveFeatures, OPTIONAL_FEATURES } from './invoice-storage.mjs';
 import { draftSaveStatus, invoiceSheetStatus, invoiceSaveHelp, exportSheetStatus, businessSaveStatus } from './invoice-status.mjs';
-import { paidTotals } from './invoice-totals.mjs';
+import { paidTotals, paymentDate } from './invoice-totals.mjs';
 import { createBusinessController } from './business-client.mjs';
 import { clearBusinessBooks } from './business-storage.mjs';
 
@@ -162,12 +162,20 @@ function updateCustomerControls() {
   $('customer-mode').hidden = !hasCustomers;
   document.querySelectorAll('[data-customer-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.customerMode === customerMode)));
 }
+function showPaymentDate() {
+  const paid = $('payment-status').checked;
+  $('payment-date-field').hidden = !paid; $('payment-date').required = paid;
+}
+function fillPayment() {
+  $('payment-status').checked = invoice.status === 'paid'; $('payment-date').value = invoice.paidDate || '';
+  clearFieldError($('payment-date')); showPaymentDate();
+}
 function fillForm() {
   clearFieldErrors(form);
   for (const field of customerFields) $(`customer-${field}`).value = invoice.customer[field];
   $("invoice-number").value = invoice.number;
   $("invoice-date").value = invoice.date;
-  $('payment-status').checked = invoice.status === 'paid';
+  fillPayment();
   $("notes").value = invoice.notes;
   $('saved-customer').value = customerId || '';
   customerMode = customerId || (!invoice.customer.name.trim() && workbook?.customers.length) ? 'saved' : 'new';
@@ -179,6 +187,7 @@ function readForm() {
   invoice.number = $("invoice-number").value;
   invoice.date = $("invoice-date").value;
   invoice.status = $('payment-status').checked ? 'paid' : 'unpaid';
+  if (invoice.status === 'paid') invoice.paidDate = $('payment-date').value; else delete invoice.paidDate;
   invoice.notes = $("notes").value;
   invoice.items = [...$("items").children].map((row, index) => ({
     ...invoice.items[index],
@@ -381,6 +390,12 @@ function changed(event) {
   updateFieldError(event?.target);
   resetUndo = null;
   if (event?.target?.id === 'invoice-number') automaticNumber = null;
+  if (event?.target?.id === 'payment-status') {
+    // Unticking and ticking a saved payment again keeps its date. A new payment defaults to today.
+    const saved = workbook?.invoices.find(record => record.id === recordId && record.invoice.status === 'paid');
+    if (event.target.checked) $('payment-date').value = saved ? paymentDate(saved) : singaporeDate();
+    clearFieldError($('payment-date')); showPaymentDate();
+  }
   readForm(); revision++; recordRevision = crypto.randomUUID(); dirty = true;
   const selected = workbook?.customers.find(customer => customer.id === customerId);
   if (selected && selected.name !== invoice.customer.name) { customerId = null; $('saved-customer').value = ''; }
@@ -707,7 +722,7 @@ function fieldErrorMessage(input) {
     if (input.classList.contains('item-description')) return 'Enter an item description.';
     if (input.classList.contains('item-quantity')) return 'Enter a quantity from 1 to 999.';
     if (input.classList.contains('item-price')) return 'Enter a unit price. Use 0 for a free item.';
-    return ({ 'customer-name': 'Enter a customer name.', 'saved-customer': 'Choose a customer.', 'seller-name': 'Enter your business name.', 'invoice-number': 'Enter an invoice number.', 'invoice-date': 'Choose an invoice date.',
+    return ({ 'customer-name': 'Enter a customer name.', 'saved-customer': 'Choose a customer.', 'seller-name': 'Enter your business name.', 'invoice-number': 'Enter an invoice number.', 'invoice-date': 'Choose an invoice date.', 'payment-date': 'Choose the date this invoice was paid.',
       'catalog-name': 'Enter an item name.', 'catalog-unit': 'Enter a unit, such as job or unit.', 'stock-item': 'Choose a tracked product.', 'stock-date': 'Choose a movement date.',
       'stock-quantity': 'Enter a whole quantity.', 'stock-cost': 'Enter a purchase cost. Use 0 for free stock.', 'stock-reason': 'Enter a reason or reference.',
       'cost-description': 'Enter a cost description.', 'cost-date': 'Choose the date the cost was incurred.', 'cost-amount': 'Enter a cost amount greater than 0.' })[input.id] || input.validationMessage;
@@ -1112,7 +1127,9 @@ function editRecord(record, { returnToPreview = false, replaceDraft = false } = 
     $('replace-draft').showModal(); return false;
   }
   editReturnRecord = returnToPreview ? record : null; resetUndo = null;
-  invoice = currentBusinessInvoice(record.invoice); automaticNumber = null; recordId = record.id; recordRevision = record.revision; baseRevision = record.revision; customerId = record.customerId; dirty = false; revision++; discardExport(); errors(); fillForm(); renderCloudRecords(); persist(); showView('invoice');
+  invoice = currentBusinessInvoice(record.invoice);
+  if (invoice.status === 'paid') invoice.paidDate = paymentDate(record);
+  automaticNumber = null; recordId = record.id; recordRevision = record.revision; baseRevision = record.revision; customerId = record.customerId; dirty = false; revision++; discardExport(); errors(); fillForm(); renderCloudRecords(); persist(); showView('invoice');
   return true;
 }
 $('cancel-edit').addEventListener('click', () => $('replace-draft').close());
@@ -1127,14 +1144,14 @@ async function markRecordPaid(record) {
   return cloudAction(async () => {
     const epoch = connectionEpoch, key = `${workbook.id}:${record.id}:${record.revision}`;
     if (!paymentRetries.has(key)) paymentRetries.set(key, crypto.randomUUID());
-    const nextRevision = paymentRetries.get(key);
+    const nextRevision = paymentRetries.get(key), paidDate = singaporeDate();
     $('history-feedback').hidden = true;
-    const saved = await sheets.save(workbook.id, { id: record.id, revision: nextRevision, baseRevision: record.revision, customerId: record.customerId, invoice: { ...structuredClone(record.invoice), status: 'paid' } }, { updateCustomer: false });
+    const saved = await sheets.save(workbook.id, { id: record.id, revision: nextRevision, baseRevision: record.revision, customerId: record.customerId, invoice: { ...structuredClone(record.invoice), status: 'paid', paidDate } }, { updateCustomer: false });
     if (epoch !== connectionEpoch) return;
     workbook = saved.workbook; paymentRetries.delete(key);
     if (generated?.record?.id === record.id) discardExport();
     if (recordId === record.id) {
-      invoice.status = 'paid'; $('payment-status').checked = true; baseRevision = nextRevision;
+      invoice.status = 'paid'; invoice.paidDate = paidDate; fillPayment(); baseRevision = nextRevision;
       recordRevision = dirty ? crypto.randomUUID() : nextRevision; revision++; discardExport(); updateTotals(); persist();
     }
     renderCloudRecords(); $('history-feedback').textContent = `${record.invoice.number} marked paid.`; $('history-feedback').hidden = false;

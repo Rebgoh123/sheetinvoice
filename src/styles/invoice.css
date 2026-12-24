@@ -78,6 +78,8 @@ body { margin:0; }
 .invoice-app .iv-total { margin-right:auto; display:flex; flex-direction:column; gap:2px; }
 .invoice-app .iv-total strong { overflow-wrap:anywhere; font-size:24px; font-weight:650; letter-spacing:-.7px; font-variant-numeric:tabular-nums; }
 .invoice-app .iv-paid-check { display:flex; align-items:center; gap:7px; margin:0; font-size:12px; min-height:44px; white-space:nowrap; }
+.invoice-app .iv-paid-date { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; margin:0; font-size:12px; white-space:nowrap; }
+.invoice-app .iv-paid-date input { width:150px; }
 .invoice-app input[type=checkbox] { width:16px; height:16px; accent-color:var(--iv-accent); margin:0; }
 .invoice-app .iv-save-actions { display:flex; gap:9px; }
 .invoice-app .iv-format-choice { margin:0; flex:0 0 68px; }

@@ -198,7 +198,7 @@ export function saleEntry(records, { id, invoice, date }) {
     return { catalogId: line.catalogId || null, kind: allocation?.kind || 'service', description: line.description.trim(), quantity,
       priceCents: priceInCents(line.price), discountCents: lineDiscount(line), costCents, tracked: allocation?.tracked || false };
   });
-  const draft = { date: invoice.date, status: invoice.status, customer: structuredClone(invoice.customer), items: structuredClone(invoice.items), notes: invoice.notes };
+  const draft = { date: invoice.date, status: invoice.status, ...(invoice.paidDate ? { paidDate: invoice.paidDate } : {}), customer: structuredClone(invoice.customer), items: structuredClone(invoice.items), notes: invoice.notes };
   const entry = businessEntry('sale', { date, invoiceId: id, number: invoice.number.trim(), customer: invoice.customer.name.trim(), revenueCents: invoiceTotal(invoice), discountCents: invoiceDiscount(invoice), lines, active: true, draft }, previous, id);
   applyBusinessEntry(records, entry);
   return entry;

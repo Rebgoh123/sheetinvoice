@@ -36,6 +36,7 @@ import Icon from './InvoiceIcon.astro';
     <div class="iv-footer">
       <div class="iv-total"><span>Total</span><strong id="action-total">S$0.00</strong></div>
       <label class="iv-paid-check"><input id="payment-status" name="paid" type="checkbox" />Mark as paid</label>
+      <label id="payment-date-field" class="iv-paid-date" hidden>Paid on<input id="payment-date" name="paidDate" type="date" /></label>
       <div class="iv-save-actions"><label class="iv-format-choice"><span class="sr-only">Invoice format</span><select id="export-format" name="exportFormat"><option value="pdf">PDF</option><option value="jpg">JPG</option></select></label><button id="save-invoice" class="iv-button" type="submit" name="action" value="save-only" aria-describedby="invoice-save-help" disabled>Save to Sheet</button><button id="generate-pdf" class="iv-button iv-primary" type="submit" name="action" value="export" aria-describedby="invoice-save-help"><span>Preview PDF</span><Icon name="arrow" /></button></div>
     </div>
     <p id="invoice-save-help" class="field-help">Connect a Sheet to save invoice records. You can preview and download without connecting.</p>
