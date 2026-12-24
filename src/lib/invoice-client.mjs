@@ -1,7 +1,7 @@
 import {
   MAX_ITEMS, SELLER_FIELDS, newInvoice, normalizeInvoice, normalizeSeller, sameSeller, validateSeller, invoiceTotal, invoiceSubtotal, invoiceDiscount, lineDiscount, discountError, lineTotal,
   formatMoney, displayDate, validateInvoice, invoiceSummary, whatsappUrl, invoiceFilename, priceInCents,
-  nextInvoiceNumber, invoiceNumberStartError, sellerHeaderLines,
+  continueInvoiceNumber, isRandomNumber, invoiceNumberStartError, sellerHeaderLines,
 } from "./invoice.mjs";
 import { InvoiceSheets, DESIGN_TAB } from './invoice-sheets.mjs';
 import { normalizeDesign } from './invoice-design.mjs';
@@ -20,7 +20,8 @@ const remembered = loadDevice();
 let forgetMarker = stored(FORGET_KEY);
 let invoice = remembered?.invoice || newInvoice();
 let automaticNumber = remembered ? remembered.automaticNumber : invoice.number;
-let numberStart = remembered?.numberStart || '';
+let numberStart = remembered?.numberStart || '', lastNumber = remembered?.lastNumber || '';
+let numberPerCustomer = remembered?.numberPerCustomer || false;
 let business = remembered?.business || normalizeSeller(), profileDirty = remembered?.profileDirty || false;
 let signatureBusy = false, signatureUpload = 0;
 let cachedDesign = remembered?.design || normalizeDesign(), cacheAccountId = remembered?.accountId || null, deviceSaved = false;
@@ -53,6 +54,7 @@ function fillBusinessForm() {
   $('signature-upload').value = ''; $('signature-status').textContent = ''; $('signature-error').hidden = true;
   renderSignature();
   $('invoice-number-start').value = numberStart;
+  $('invoice-number-per-customer').checked = numberPerCustomer;
   updateNumberingWarning();
 }
 function renderSignature() {
@@ -64,6 +66,7 @@ function renderSignature() {
 function readBusinessForm() {
   business = normalizeSeller(Object.fromEntries(Object.entries(SELLER_FIELDS).map(([key, field]) => [key, $(field.id).value])));
   numberStart = $('invoice-number-start').value.trim();
+  numberPerCustomer = $('invoice-number-per-customer').checked;
   updateNumberingWarning();
 }
 function updateNumberingWarning(message = invoiceNumberStartError(numberStart)) {
@@ -71,22 +74,42 @@ function updateNumberingWarning(message = invoiceNumberStartError(numberStart)) 
   $('numbering-warning').textContent = message;
   $('numbering-warning').hidden = !message;
 }
-function suggestedNumber(next = workbook) { return next ? nextInvoiceNumber(next.numberStart, next.tables.Invoices.map(row => row[3])) : null; }
+function suggestedNumber(next = workbook, forCustomer = customerId) {
+  // While a remembered Sheet is disconnected, other invoices may have taken the next number. Reconnecting applies it.
+  if (!next && recordWorkbookId) return null;
+  const usedNumbers = (businessUI?.records() || []).filter(entry => entry.type === 'sale').map(entry => entry.data.number);
+  return continueInvoiceNumber({ start: next ? next.numberStart : numberStart, rows: next?.tables.Invoices, lastNumber, usedNumbers,
+    perCustomer: next ? next.numberPerCustomer : numberPerCustomer, customerId: forCustomer });
+}
+// Later invoices continue from this one. Editing an already saved invoice does not move the sequence.
+function rememberNumber(record, savedToSheet) {
+  if (record.baseRevision) return;
+  lastNumber = record.invoice.number.trim();
+  // This number is already on a generated file or confirmed job, so connecting a Sheet later must not change it.
+  if (!savedToSheet && recordId === record.id) automaticNumber = null;
+}
 function applyNumbering(next) {
   if (baseRevision || automaticNumber !== invoice.number || next.tables.Invoices.some(row => row[0] === recordId)) return;
+  if (businessUI?.records().some(entry => entry.type === 'sale' && entry.id === recordId)) { automaticNumber = null; return; }
   try {
-    const number = suggestedNumber(next);
+    let number = suggestedNumber(next);
+    // Do not leave the previous customer's next number on another customer's invoice.
+    if (!number && next.numberPerCustomer && !isRandomNumber(invoice.number)) number = newInvoice(business).number;
     if (!number || number === invoice.number) return;
     invoice.number = number; automaticNumber = number; $('invoice-number').value = number;
     revision++; recordRevision = crypto.randomUUID(); discardExport();
   } catch (error) { updateNumberingWarning(error.message); }
+}
+function renumberForCustomer() {
+  if (!workbook?.numberPerCustomer) return;
+  applyNumbering(workbook); persist();
 }
 function businessChanged(event) {
   if (event.target.id === 'signature-upload') return;
   updateFieldError(event.target);
   $('message-field-status').textContent = '';
   readBusinessForm(); profileDirty = true;
-  if (event.target.id !== 'invoice-number-start') {
+  if (!['invoice-number-start', 'invoice-number-per-customer'].includes(event.target.id)) {
     const viewingInvoice = activeView === 'settings' && previousView === 'pdf' && generated;
     // Settings opened from a past invoice apply to that preview, preserving an unrelated draft.
     if (!viewingInvoice?.record) { invoice.seller = { ...business }; revision++; recordRevision = crypto.randomUUID(); dirty = true; }
@@ -168,7 +191,7 @@ function persist() {
   if (googleUser) cacheAccountId = googleUser.id;
   if (workbook) cachedDesign = workbook.design;
   const hasData = exportFormat !== 'pdf' || dirty || profileDirty || recordWorkbookId || Object.entries(business).some(([key, value]) => !SELLER_FIELDS[key].isLabel && value.trim()) || Object.values(invoice.customer).some(value => value.trim()) || invoice.items.some(item => !isBlankItem(item)) || invoice.notes.trim();
-  deviceSaved = saveDevice(hasData ? { invoice, business, exportFormat, numberStart, automaticNumber, design: cachedDesign, accountId: cacheAccountId, workbookId: recordWorkbookId, workbookName: recordWorkbookName,
+  deviceSaved = saveDevice(hasData ? { invoice, business, exportFormat, numberStart, numberPerCustomer, automaticNumber, lastNumber, design: cachedDesign, accountId: cacheAccountId, workbookId: recordWorkbookId, workbookName: recordWorkbookName,
     recordId, recordRevision, baseRevision, customerId, dirty, profileDirty } : null);
   $('device-storage-status').textContent = deviceSaved ? '' : 'This browser could not save on this device. Keep the tab open or save to Google Sheets.';
   renderSaveStatuses();
@@ -565,7 +588,7 @@ async function completeInvoice({ exportFile = true } = {}) {
       button.querySelector('span').textContent = 'Saving…';
       const saved = await sheets.save(workbook.id, saveRecord);
       if (epoch !== connectionEpoch) return;
-      workbook = saved.workbook; savedToSheet = true;
+      workbook = saved.workbook; savedToSheet = true; rememberNumber(saveRecord, true);
       if (recordId === saveRecord.id) baseRevision = saveRecord.revision;
       if (version === revision) { customerId = saved.customerId; dirty = false; resetUndo = null; }
       renderCloudRecords();
@@ -577,6 +600,7 @@ async function completeInvoice({ exportFile = true } = {}) {
     const output = await invoiceFiles(snapshot, format);
     if (epoch !== connectionEpoch) return;
     if (version !== revision) { errors([savedToSheet ? `Earlier details saved. Choose Save & preview ${formatLabel} again for your latest edits.` : `The details changed. Preview the ${formatLabel} again.`]); return; }
+    if (!savedToSheet) rememberNumber(saveRecord, false);
     displayExport({ ...output, format, invoice: snapshot, savedToSheet });
     showView('pdf');
   } catch (error) {
@@ -712,7 +736,7 @@ document.querySelectorAll('[data-customer-mode]').forEach(button => button.addEv
   customerMode = button.dataset.customerMode;
   if (customerMode === 'new' && customerId) {
     customerId = null; $('saved-customer').value = '';
-    $('customer-name').value = ''; $('customer-phone').value = ''; changed();
+    $('customer-name').value = ''; $('customer-phone').value = ''; changed(); renumberForCustomer();
   }
   updateCustomerControls();
 }));
@@ -752,7 +776,7 @@ $("copy-summary").addEventListener("click", async () => {
 });
 function startInvoice(selectedCustomer, { offerUndo = true, navigate = true, focus = true } = {}) {
   let number;
-  try { number = suggestedNumber(); } catch (error) { if (navigate) { errors([error.message]); return; } }
+  try { number = suggestedNumber(workbook, null); } catch (error) { if (navigate) { errors([error.message]); return; } }
   readForm();
   resetUndo = offerUndo ? (dirty || baseRevision || (generated && !generated.record) ? structuredClone({ invoice, automaticNumber, recordId, recordRevision, baseRevision, customerId, dirty, recordWorkbookId, editReturnRecord }) : resetUndo) : null;
   editReturnRecord = null;
@@ -762,7 +786,7 @@ function startInvoice(selectedCustomer, { offerUndo = true, navigate = true, foc
   automaticNumber = invoice.number; fillForm(); persist(); updateCloudControls();
   if (selectedCustomer) {
     const customer = workbook?.customers.find(customer => customer.id === selectedCustomer);
-    if (customer) { customerId = customer.id; invoice.customer = { name: customer.name, phone: customer.phone, address: customer.address }; fillForm(); renderCloudRecords(); persist(); }
+    if (customer) { customerId = customer.id; invoice.customer = { name: customer.name, phone: customer.phone, address: customer.address }; fillForm(); renderCloudRecords(); persist(); renumberForCustomer(); }
   }
   if (navigate) showView('invoice', focus);
 }
@@ -851,6 +875,7 @@ businessUI = createBusinessController({
   onCloudError: cloudError, onWorkbook: next => useWorkbook(next, { businessOnly: true }),
   showView, addItem: addBusinessItem, readInvoice: readBusinessInvoice, openJob: openBusinessJob,
   onConfirmed: (result, payload) => {
+    if (result.local) rememberNumber(payload, false);
     if (!result.local && recordId === payload.id) {
       baseRevision = payload.revision;
       if (revision === payload.version) { customerId = result.customerId; dirty = false; resetUndo = null; }
@@ -865,7 +890,7 @@ function resetWorkingData() {
   editReturnRecord = null; resetUndo = null; features = loadFeatures();
   exportFormat = 'pdf'; $('export-format').value = exportFormat;
   cachedDesign = normalizeDesign(); cacheAccountId = null; recordWorkbookId = null; recordWorkbookName = '';
-  business = normalizeSeller(); numberStart = ''; profileDirty = false; fillBusinessForm();
+  business = normalizeSeller(); numberStart = ''; numberPerCustomer = false; lastNumber = ''; profileDirty = false; fillBusinessForm();
   invoice = newInvoice(); dirty = false; customerId = null;
   automaticNumber = invoice.number;
   recordId = crypto.randomUUID(); baseRevision = null; recordRevision = crypto.randomUUID(); revision++; discardExport(); fillForm(); businessUI?.reset();
@@ -893,6 +918,7 @@ function updateCloudControls() {
   $('connect-google').disabled = (!tokenClient && !googleLoadFailed && !canRestore) || cloudBusy;
   $('connect-google').hidden = !!sheets;
   $('disconnect-google').disabled = (!sheets && !googleUser) || cloudBusy;
+  $('invoice-number-per-customer').disabled = !workbook || cloudBusy;
   $('change-sheet').disabled = !workbook || cloudBusy;
   const connectLabel = restoringSession ? 'Restoring Sheet…' : googleBusy ? 'Connecting…' : recordWorkbookId ? 'Reconnect' : 'Connect Google Sheet';
   $('connect-google').textContent = connectLabel;
@@ -1131,13 +1157,14 @@ for (const [id, direction] of [['history-previous', -1], ['history-next', 1]]) $
 function useWorkbook(next, { businessOnly = false, render = true } = {}) {
   if (recordWorkbookId && recordWorkbookId !== next.id) {
     recordId = crypto.randomUUID(); baseRevision = null; recordRevision = crypto.randomUUID(); customerId = null;
+    lastNumber = ''; // Each Sheet has its own sequence.
   }
   if (!workbook || workbook.id !== next.id) { revision++; discardExport(); }
   const changedWorkbook = recordWorkbookId !== next.id;
   recordWorkbookId = next.id;
   recordWorkbookName = next.name;
   workbook = next;
-  if (!profileDirty || changedWorkbook) { business = normalizeSeller(next.seller); numberStart = next.numberStart; profileDirty = false; fillBusinessForm(); }
+  if (!profileDirty || changedWorkbook) { business = normalizeSeller(next.seller); numberStart = next.numberStart; numberPerCustomer = next.numberPerCustomer; profileDirty = false; fillBusinessForm(); }
   if (next.numberingWarning) {
     updateNumberingWarning(next.numberingWarning); $('business-defaults').open = true; $('invoice-number-start').closest('details').open = true;
   }
@@ -1254,7 +1281,7 @@ $('disconnect-google').addEventListener('click', () => {
 $('create-sheet-form').addEventListener('submit', event => { event.preventDefault(); cloudAction(async () => {
   readForm(); readBusinessForm(); const active = sheets, epoch = connectionEpoch;
   $('google-status').textContent = 'Creating your private invoice Sheet…';
-  const next = await active.create($('sheet-name').value, business, numberStart);
+  const next = await active.create($('sheet-name').value, business, numberStart, numberPerCustomer);
   if (epoch === connectionEpoch) { finishSheetConnection(next); $('business-save-status').textContent = business.name.trim() ? '' : 'Add your business name, then start invoicing.'; }
 }); });
 $('existing-sheet').addEventListener('change', updateCloudControls);
@@ -1298,7 +1325,7 @@ $('saved-customer').addEventListener('change', () => {
   // A customer can have jobs at different addresses; preserve an address already entered for this job.
   if (address.trim() && address !== previous?.address) invoice.customer.address = address;
   for (const field of customerFields) $(`customer-${field}`).value = invoice.customer[field];
-  customerId = selected?.id || null; changed();
+  customerId = selected?.id || null; changed(); renumberForCustomer();
   customerMode = selected ? 'saved' : 'new'; updateCustomerControls();
 });
 $('business-form').addEventListener('submit', event => { event.preventDefault(); return cloudAction(async () => {
@@ -1306,7 +1333,7 @@ $('business-form').addEventListener('submit', event => { event.preventDefault();
   if (errors.length) throw new Error(errors.join(' '));
   if (!workbook || !sheets) { persist(); showView('invoice'); return; }
   const firstDetails = !workbook.seller.name.trim();
-  const epoch = connectionEpoch, next = await sheets.saveSeller(workbook.id, business, numberStart);
+  const epoch = connectionEpoch, next = await sheets.saveSeller(workbook.id, business, numberStart, numberPerCustomer);
   if (epoch === connectionEpoch) { workbook = next; profileDirty = false; applyNumbering(next); persist(); if (firstDetails) showView('invoice'); }
 }); });
 document.querySelectorAll('[data-message-field]').forEach(button => button.addEventListener('click', () => {

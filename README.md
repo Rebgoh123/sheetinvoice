@@ -47,7 +47,8 @@ Each workbook has its own settings. Keep tab names, column headings, setting key
 | What | Where |
 | --- | --- |
 | Business name, contact/registration labels, payment details and review link | **Settings → Business details**, or the Sheet's **Settings** tab |
-| Starting invoice number, e.g. `INV-0001` | **Business details → More business details → Start invoice numbers at**. Keep Sheet values as plain text for leading zeros. |
+| Starting invoice number, e.g. `INV-0001` | **Business details → More business details → Start invoice numbers at**. Keep Sheet values as plain text for leading zeros. Leave blank to continue from the last invoice, e.g. `INV-0041` → `INV-0042`; automatic date-based numbers are used until you enter one of your own. If your Google connection has expired, new invoices get a date-based number until you reconnect, so a number already in the Sheet is not reused. |
+| Separate numbers for each customer | **Business details → More business details → Number each customer separately**, or `Per customer` beside **Invoice numbering** in the Sheet's **Settings** tab. Off by default. Give each customer's first invoice its own prefix, e.g. `ACME-001`; choosing that saved customer then continues their numbers. |
 | Reusable services and products | **Services & products** tab in the app. Stored in the Sheet's **Business ledger** tab. |
 | Colours and alignment | **Invoice design** tab: dark `#RRGGBB` colours and `left`, `center` or `right` alignment |
 | Signature | **More business details**: initials/name or upload a PNG, JPG or WebP. Images are resized locally and stored in your Sheet; pasted Sheet-cell pictures are not imported. |

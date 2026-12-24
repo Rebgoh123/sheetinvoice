@@ -22,6 +22,8 @@ const businessRows = seller => {
   return Object.entries(businessKeys).map(([key, label]) => [label, profile[key]]);
 };
 const NUMBER_START = 'Invoice number start';
+const NUMBERING = 'Invoice numbering';
+const numberingRow = perCustomer => [NUMBERING, perCustomer ? 'Per customer' : 'One sequence'];
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const idPattern = /^[a-zA-Z0-9_-]{10,200}$/;
@@ -62,6 +64,7 @@ export function parseWorkbook(metadata, ranges) {
   }
   const settings = Object.fromEntries(tables.Settings);
   const numberStart = String(settings[NUMBER_START] ?? '').trim();
+  const numberPerCustomer = String(settings[NUMBERING] ?? '').trim().toLowerCase() === 'per customer';
   if (!supportedVersions.has(settings.schema)) throw new SheetsError('This workbook uses an unsupported invoice format.', 'schema');
   // Read older JSON profiles, with readable Settings rows taking precedence when present.
   const seller = { ...safeJson(settings.seller) };
@@ -94,7 +97,7 @@ export function parseWorkbook(metadata, ranges) {
     if (!uuidPattern.test(values[0] || '') || typeof values[1] !== 'string' || !values[1].trim()) continue;
     customers.set(values[0], { id: values[0], name: values[1].slice(0, 120), phone: String(values[2] || '').slice(0, 40), address: String(values[3] || '').slice(0, 400) });
   }
-  return { id: metadata.spreadsheetId, name: metadata.properties.title, tabs, tables, seller: normalizeSeller(seller), numberStart, numberingWarning: invoiceNumberStartError(numberStart), design: design.value, designWarning: design.warning, savedItems: catalog.items, savedItemsWarning: catalog.warning,
+  return { id: metadata.spreadsheetId, name: metadata.properties.title, tabs, tables, seller: normalizeSeller(seller), numberStart, numberPerCustomer, numberingWarning: invoiceNumberStartError(numberStart), design: design.value, designWarning: design.warning, savedItems: catalog.items, savedItemsWarning: catalog.warning,
     businessRecords, businessWarning, businessRows: optional[BUSINESS_TAB]?.slice(1) || [],
     customers: [...customers.values()].sort((a, b) => a.name.localeCompare(b.name)),
     invoices: [...latest.values()].filter(record => !record.deleted).reverse(),
@@ -251,7 +254,7 @@ export class InvoiceSheets {
     const values = await this.request(`${SHEETS}/${id}/values:batchGet?${query}`);
     return parseWorkbook(metadata, values.valueRanges || []);
   }
-  async create(name, seller, numberStart = '') {
+  async create(name, seller, numberStart = '', numberPerCustomer = false) {
     if (typeof name !== 'string' || !name.trim() || name.length > 100) throw new SheetsError('Enter a Sheet name (up to 100 characters).', 'validation');
     if (invoiceNumberStartError(numberStart)) throw new SheetsError(invoiceNumberStartError(numberStart), 'validation');
     // Drive creates the file in My Drive, outside any shared folder. No sharing permission is added.
@@ -270,7 +273,7 @@ export class InvoiceSheets {
       requests.push(writeRow(sheetId, TABLES[title] || optionalTables[title], 0));
       requests.push({ repeatCell: { range: { sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.88, green: 0.94, blue: 0.91 } } }, fields: 'userEnteredFormat' } });
     }
-    requests.push({ updateCells: { start: { sheetId: ids.Settings, rowIndex: 1, columnIndex: 0 }, rows: [['schema', WORKBOOK_VERSION], ...businessRows(seller), [NUMBER_START, numberStart]].map(row), fields: 'userEnteredValue' } });
+    requests.push({ updateCells: { start: { sheetId: ids.Settings, rowIndex: 1, columnIndex: 0 }, rows: [['schema', WORKBOOK_VERSION], ...businessRows(seller), [NUMBER_START, numberStart], numberingRow(numberPerCustomer)].map(row), fields: 'userEnteredValue' } });
     requests.push(...designSetup(ids[DESIGN_TAB]));
     // Hide the machine-readable invoice snapshot from the normal Sheet view.
     requests.push({ updateDimensionProperties: { range: { sheetId: ids.Invoices, dimension: 'COLUMNS', startIndex: 9, endIndex: 10 }, properties: { hiddenByUser: true }, fields: 'hiddenByUser' } });
@@ -320,15 +323,17 @@ export class InvoiceSheets {
     if (requests.length) await this.request(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
     return this.load(id);
   }
-  async saveSeller(id, seller, numberStart) {
+  async saveSeller(id, seller, numberStart, numberPerCustomer) {
     const errors = validateSeller(seller);
     if (numberStart !== undefined && invoiceNumberStartError(numberStart)) errors.push(invoiceNumberStartError(numberStart));
     if (errors.length) throw new SheetsError(errors.join(' '), 'validation');
     const current = await this.load(id);
     const labels = new Set(['seller', 'WhatsApp message prefix', ...Object.values(businessKeys)]);
     if (numberStart !== undefined) labels.add(NUMBER_START);
+    if (numberPerCustomer !== undefined) labels.add(NUMBERING);
     const values = [...current.tables.Settings.filter(values => !labels.has(values[0])), ...businessRows(seller)];
     if (numberStart !== undefined) values.push([NUMBER_START, numberStart]);
+    if (numberPerCustomer !== undefined) values.push(numberingRow(numberPerCustomer));
     // Blank any obsolete JSON/duplicate profile rows while preserving unrelated settings.
     while (values.length < current.tables.Settings.length) values.push(['', '']);
     const request = { updateCells: { start: { sheetId: current.tabs.Settings, rowIndex: 1, columnIndex: 0 }, rows: values.map(row), fields: 'userEnteredValue' } };
