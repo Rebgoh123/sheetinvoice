@@ -1,7 +1,7 @@
 export const LOAD_SIZE = 20;
 
 // Rows are built only when shown, so long lists stay quick to open and refresh.
-export function createLoadMore({ list, controls, renderRow, onMore = () => {} }) {
+export function createLoadMore({ list, controls, renderRow, beforeMore = () => {}, onMore = () => {} }) {
   const button = controls.querySelector('button'), status = controls.querySelector('[role="status"]');
   let items = [], shown = LOAD_SIZE, key;
   const update = () => {
@@ -11,6 +11,8 @@ export function createLoadMore({ list, controls, renderRow, onMore = () => {} })
     if (status.textContent !== text) status.textContent = text;
   };
   button.addEventListener('click', () => {
+    // Lets the caller show its latest items first, in case they changed since the last render.
+    beforeMore();
     const rows = items.slice(shown, shown + LOAD_SIZE).map(renderRow);
     shown += LOAD_SIZE; list.append(...rows); update(); onMore();
     // Continue from the first new row, since the button moves or disappears.

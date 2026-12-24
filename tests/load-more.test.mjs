@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLoadMore, LOAD_SIZE } from '../src/lib/load-more.mjs';
 
-function setup() {
+function setup(options = {}) {
   let click, built = 0, focused = null;
   const button = { hidden: false, addEventListener: (_, handler) => { click = handler; } }, status = { textContent: '' };
   const list = { rows: [], append(...rows) { this.rows.push(...rows); }, replaceChildren(...rows) { this.rows = rows; } };
   const controls = { hidden: true, querySelector: selector => selector === 'button' ? button : status };
-  const show = createLoadMore({ list, controls, renderRow: value => { built++; return { value, focus() { focused = value; } }; } });
+  const show = createLoadMore({ list, controls, renderRow: value => { built++; return { value, focus() { focused = value; } }; }, ...options });
   return { show, list, controls, button, status, click: () => click(), built: () => built, focused: () => focused };
 }
 const numbers = count => Array.from({ length: count }, (_, i) => i);
@@ -34,4 +34,13 @@ test('short lists show no controls', () => {
   const ui = setup();
   ui.show(numbers(LOAD_SIZE)); assert.equal(ui.controls.hidden, true); assert.equal(ui.status.textContent, '');
   ui.show(numbers(LOAD_SIZE + 1)); assert.equal(ui.controls.hidden, false);
+});
+
+test('loading more uses items that changed since the last render', () => {
+  let latest = numbers(50);
+  const ui = setup({ beforeMore: () => ui.show(latest, 'all') });
+  ui.show(latest, 'all');
+  latest = latest.filter(value => value !== 5 && value !== 30).map(value => value === 25 ? 'paid' : value);
+  ui.click();
+  assert.deepEqual(ui.list.rows.map(row => row.value), latest.slice(0, LOAD_SIZE * 2));
 });
