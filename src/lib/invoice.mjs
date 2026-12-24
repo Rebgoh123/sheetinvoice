@@ -103,6 +103,29 @@ export function nextInvoiceNumber(start, savedNumbers = []) {
   return result;
 }
 
+// newInvoice() numbers (YYMMDD-XXXXXX) are random, so they are not a series to continue.
+export const isRandomNumber = number => /^\d{6}-[0-9A-F]{6}$/i.test(number);
+
+// Rows are Sheet revisions in append order; lastNumber is the last invoice generated on this device.
+// With perCustomer, a customer's own last invoice comes first; customers without one use the starting number, if any.
+export function continueInvoiceNumber({ start = '', rows = [], lastNumber = '', usedNumbers = [], perCustomer = false, customerId = null } = {}) {
+  const clean = value => String(value ?? '').trim();
+  const used = [...rows.map(row => row[3]), lastNumber, ...usedNumbers].map(clean).filter(Boolean);
+  if (start && !perCustomer) return nextInvoiceNumber(start, used);
+  // A Map keeps each invoice at its original position, so re-saving an old invoice does not make it the last one.
+  const issued = [...new Map(rows.map(row => [row[0], row])).values()]
+    .filter(row => !perCustomer || (customerId && row[5] === customerId)).map(row => clean(row[3]));
+  // A device number missing from the Sheet was generated without it, after the rows we know about.
+  if (!perCustomer && !rows.some(row => clean(row[3]) === clean(lastNumber))) issued.push(clean(lastNumber));
+  const last = issued.findLast(number => number && !isRandomNumber(number) && !invoiceNumberStartError(number));
+  if (!last) return start ? nextInvoiceNumber(start, used) : null;
+  const [, prefix, digits] = last.match(/^(.*?)(\d+)$/);
+  const taken = new Set(used.map(number => number.toUpperCase()));
+  let next = BigInt(digits), result;
+  do result = prefix + String(++next).padStart(digits.length, '0'); while (taken.has(result.toUpperCase()));
+  return result.length > 70 ? null : result;
+}
+
 // Work in integer cents: 0.10 + 0.20 must always produce exactly 0.30.
 export function priceInCents(value) {
   const input = String(value).trim();

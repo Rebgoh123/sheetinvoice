@@ -56,6 +56,8 @@ export function loadDevice(storage) {
     return { invoice, business: normalizeSeller(saved.business), design: normalizeDesign(saved.design), exportFormat: saved.exportFormat === 'jpg' ? 'jpg' : 'pdf',
       numberStart: typeof saved.numberStart === 'string' ? saved.numberStart.slice(0, 70) : '',
       automaticNumber: typeof saved.automaticNumber === 'string' && saved.automaticNumber === invoice.number ? invoice.number : null,
+      numberPerCustomer: saved.numberPerCustomer === true,
+      lastNumber: typeof saved.lastNumber === 'string' ? saved.lastNumber.slice(0, 70) : '',
       accountId, workbookId,
       workbookName: workbookId && typeof saved.workbookName === 'string' ? saved.workbookName.slice(0, 500) : '',
       recordId: uuid(saved.recordId) ? saved.recordId : crypto.randomUUID(),

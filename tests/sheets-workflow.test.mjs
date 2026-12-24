@@ -302,3 +302,16 @@ test('Sheet item rows retain the original unit price when a line discount exceed
     assert.deepEqual(row.slice(4, 7), [2, 8500, netCents]);
   }
 });
+
+test('per-customer numbering is off by default, saves to Settings and survives saves that do not mention it', async () => {
+  const client = googleFixture().client(), seller = { ...newInvoice({ name: 'QA Services' }).seller };
+  let wb = await client.create('QA numbering', seller, 'INV-0001');
+  assert.equal(wb.numberPerCustomer, false);
+  wb = await client.saveSeller(wb.id, seller, 'INV-0001', true);
+  assert.equal(wb.numberPerCustomer, true); assert.equal(wb.numberStart, 'INV-0001');
+  wb = await client.saveSeller(wb.id, seller);
+  assert.equal(wb.numberPerCustomer, true);
+  assert.equal(wb.tables.Settings.filter(row => row[0] === 'Invoice numbering').length, 1);
+  wb = await client.saveSeller(wb.id, seller, '', false);
+  assert.equal(wb.numberPerCustomer, false);
+});
