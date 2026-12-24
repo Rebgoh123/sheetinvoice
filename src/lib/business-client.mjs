@@ -1,5 +1,6 @@
 import { formatMoney, invoiceDiscount, lineDiscount, priceInCents, singaporeDate } from './invoice.mjs';
 import { businessEntry, expenseEntry, saleEntry, stockEntry, inventoryBalances, monthlyProfit, validateBusinessBook, legacyCatalogEntries } from './business.mjs';
+import { createLoadMore } from './load-more.mjs';
 import { loadBusinessBook, saveBusinessBook, commitDeviceEntry } from './business-storage.mjs';
 
 const $ = id => document.getElementById(id);
@@ -127,18 +128,21 @@ export function createBusinessController(options) {
     if (actions.length) li.append(buttons(actions));
     return li;
   }
+  const loadMore = (list, controls, renderRow) => createLoadMore({ list: $(list), controls: $(controls), renderRow, onMore: updateDisabled });
+  let stockBalances = new Map();
+  const showCatalog = loadMore('catalog-list', 'catalog-more-rows', catalogRow), showCosts = loadMore('cost-list', 'cost-more', costRow), showJobs = loadMore('pnl-jobs', 'pnl-jobs-more', jobRow);
+  function catalogRow(entry) {
+    const d = entry.data, balance = stockBalances.get(entry.id) || { quantity: 0, costCents: 0 };
+    const stock = d.trackStock ? `${balance.quantity} ${d.unit} on hand · ${formatMoney(balance.costCents)} stock value${balance.quantity <= d.reorderLevel ? ' · Low stock' : ''}` : d.kind === 'service' ? 'Service · no inventory' : 'Product · stock tracking off';
+    const detail = [d.sku, stock, !d.active ? 'Archived' : ''].filter(Boolean).join(' · ');
+    const actions = d.active ? [['Edit', () => openCatalog(entry)], ...(d.trackStock ? [['Receive / use stock', () => openStock(entry)]] : []), ['Archive', () => run(async () => { await commit(businessEntry('catalog', { ...d, active: false }, entry)); feedback(`Item archived on ${location()}.`); })]]
+      : [['Restore item', () => run(async () => { await commit(businessEntry('catalog', { ...d, active: true }, entry)); feedback(`Item restored on ${location()}.`); })]];
+    return row(d.name, detail, d.priceCents === null ? 'Price on invoice' : formatMoney(d.priceCents), actions);
+  }
   function renderCatalog() {
-    const balances = inventoryBalances(records), showArchived = $('catalog-show-archived').checked;
+    const balances = stockBalances = inventoryBalances(records), showArchived = $('catalog-show-archived').checked;
     const items = records.filter(r => r.type === 'catalog' && (r.data.active || showArchived)).sort((a,b) => a.data.name.localeCompare(b.data.name));
-    $('catalog-list').replaceChildren(); $('catalog-empty').hidden = !!items.length;
-    for (const entry of items) {
-      const d = entry.data, balance = balances.get(entry.id) || { quantity: 0, costCents: 0 };
-      const stock = d.trackStock ? `${balance.quantity} ${d.unit} on hand · ${formatMoney(balance.costCents)} stock value${balance.quantity <= d.reorderLevel ? ' · Low stock' : ''}` : d.kind === 'service' ? 'Service · no inventory' : 'Product · stock tracking off';
-      const detail = [d.sku, stock, !d.active ? 'Archived' : ''].filter(Boolean).join(' · ');
-      const actions = d.active ? [['Edit', () => openCatalog(entry)], ...(d.trackStock ? [['Receive / use stock', () => openStock(entry)]] : []), ['Archive', () => run(async () => { await commit(businessEntry('catalog', { ...d, active: false }, entry)); feedback(`Item archived on ${location()}.`); })]]
-        : [['Restore item', () => run(async () => { await commit(businessEntry('catalog', { ...d, active: true }, entry)); feedback(`Item restored on ${location()}.`); })]];
-      $('catalog-list').append(row(d.name, detail, d.priceCents === null ? 'Price on invoice' : formatMoney(d.priceCents), actions));
-    }
+    showCatalog(items, `${scope},${showArchived}`); $('catalog-empty').hidden = !!items.length;
     const selection = $('stock-item').value;
     $('stock-item').replaceChildren(option('', 'Choose a product'));
     for (const entry of activeItems().filter(r => r.data.trackStock)) $('stock-item').append(option(entry.id, `${entry.data.name} · ${balances.get(entry.id)?.quantity || 0} on hand`));
@@ -215,19 +219,25 @@ export function createBusinessController(options) {
   function closeCost() {
     $('cost-form').reset(); $('cost-form').hidden = true; costId = null; costOriginal = null;
   }
+  function costRow(entry) {
+    const d = entry.data;
+    const linkedJob = records.find(r => r.id === d.invoiceId && r.type === 'sale');
+    const jobLabel = linkedJob ? `${linkedJob.data.number} · ${linkedJob.data.customer}${linkedJob.data.active ? '' : ' · Reversed job'}` : d.jobLabel;
+    const actions = d.active ? [['Edit', () => openCost(entry)], ['Remove', () => run(async () => { await commit(businessEntry('expense', { ...d, active: false }, entry)); if (costId === entry.id) closeCost(); feedback(`Cost removed from P&L. Its revision remains in ${location()}. Use Show removed to restore it.`); })]]
+      : [['Restore cost', () => run(async () => { await commit(businessEntry('expense', { ...d, active: true }, entry)); feedback(`Cost restored on ${location()}.`); })]];
+    return row(d.description, [d.date, d.category, d.group === 'job' ? 'Job cost' : 'Operating expense', jobLabel, d.supplier, d.active ? '' : 'Removed'].filter(Boolean).join(' · '), formatMoney(d.amountCents), actions);
+  }
   function renderCosts() {
     const showRemoved = $('cost-show-removed').checked;
     const costs = records.filter(r => r.type === 'expense' && (r.data.active || showRemoved)).sort((a,b) => b.data.date.localeCompare(a.data.date));
-    $('cost-list').replaceChildren(); $('costs-empty').hidden = !!costs.length;
-    for (const entry of costs) {
-      const d = entry.data;
-      const linkedJob = records.find(r => r.id === d.invoiceId && r.type === 'sale');
-      const jobLabel = linkedJob ? `${linkedJob.data.number} · ${linkedJob.data.customer}${linkedJob.data.active ? '' : ' · Reversed job'}` : d.jobLabel;
-      const actions = d.active ? [['Edit', () => openCost(entry)], ['Remove', () => run(async () => { await commit(businessEntry('expense', { ...d, active: false }, entry)); if (costId === entry.id) closeCost(); feedback(`Cost removed from P&L. Its revision remains in ${location()}. Use Show removed to restore it.`); })]]
-        : [['Restore cost', () => run(async () => { await commit(businessEntry('expense', { ...d, active: true }, entry)); feedback(`Cost restored on ${location()}.`); })]];
-      $('cost-list').append(row(d.description, [d.date, d.category, d.group === 'job' ? 'Job cost' : 'Operating expense', jobLabel, d.supplier, d.active ? '' : 'Removed'].filter(Boolean).join(' · '), formatMoney(d.amountCents), actions));
-    }
-    renderJobOptions();
+    showCosts(costs, `${scope},${showRemoved}`); $('costs-empty').hidden = !!costs.length;
+    // Opening the form fills the job list, so a closed form needs no options.
+    if (!$('cost-form').hidden) renderJobOptions();
+  }
+  function jobRow(entry) {
+    const status = options.getPaymentStatus(entry.id), snapshot = entry.data.draft?.status;
+    const payment = status ? `${status === 'paid' ? 'Paid' : 'Unpaid'} invoice` : snapshot ? `${snapshot === 'paid' ? 'Paid' : 'Unpaid'} at confirmation` : 'Payment status unavailable';
+    return row(entry.data.number, `${entry.data.date} · ${entry.data.customer} · ${entry.data.active ? payment : 'Reversed · excluded from revenue'}`, formatMoney(entry.data.revenueCents), [['Open job', () => options.openJob(entry)], ['Add job cost', () => openCost(null, entry)]]);
   }
   function renderReport() {
     try {
@@ -238,12 +248,7 @@ export function createBusinessController(options) {
       $('pnl-warning').hidden = !report.missingCostLines && !readOnly();
       $('pnl-warning').textContent = [readOnly() ? 'This is a cached report. Reconnect for current Sheet records.' : '', report.missingCostLines ? `${report.missingCostLines} product line(s) had no unit cost at confirmation. Check that their cost is covered under Costs. Profit reflects recorded amounts only.` : ''].filter(Boolean).join(' ');
       const jobs = records.filter(r => r.type === 'sale' && r.data.date.startsWith(report.month) && (r.data.active || $('pnl-show-reversed').checked));
-      $('pnl-jobs').replaceChildren(); $('pnl-no-jobs').hidden = !!jobs.length;
-      for (const entry of jobs.sort((a,b) => b.data.date.localeCompare(a.data.date))) {
-        const status = options.getPaymentStatus(entry.id), snapshot = entry.data.draft?.status;
-        const payment = status ? `${status === 'paid' ? 'Paid' : 'Unpaid'} invoice` : snapshot ? `${snapshot === 'paid' ? 'Paid' : 'Unpaid'} at confirmation` : 'Payment status unavailable';
-        $('pnl-jobs').append(row(entry.data.number, `${entry.data.date} · ${entry.data.customer} · ${entry.data.active ? payment : 'Reversed · excluded from revenue'}`, formatMoney(entry.data.revenueCents), [['Open job', () => options.openJob(entry)], ['Add job cost', () => openCost(null, entry)]]));
-      }
+      showJobs(jobs.sort((a,b) => b.data.date.localeCompare(a.data.date)), `${scope},${report.month},${$('pnl-show-reversed').checked}`); $('pnl-no-jobs').hidden = !!jobs.length;
       $('pnl-categories').replaceChildren();
       for (const [category, amount] of report.categories) $('pnl-categories').append(row(category, 'Costs incurred in this month', formatMoney(amount)));
       if (report.itemCosts) $('pnl-categories').append(row('Product costs on confirmed sales', 'Frozen unit-cost snapshots', formatMoney(report.itemCosts)));

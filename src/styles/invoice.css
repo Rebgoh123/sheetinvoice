@@ -161,7 +161,8 @@ body { margin:0; }
 .invoice-app .notice ul { margin:0; padding-left:18px; }
 .invoice-app .line-total>span { display:none; }
 .invoice-app .history-list { list-style:none; padding:0; margin:0; }
-.invoice-app .history-pagination { display:flex; align-items:center; justify-content:space-between; gap:15px; font-size:12px; }
+.invoice-app .iv-load-more { display:flex; align-items:center; justify-content:space-between; gap:15px; min-height:44px; margin-top:14px; color:var(--iv-muted); font-size:12px; }
+.invoice-app .iv-load-more[hidden] { display:none; }
 .invoice-app .iv-sheet-name #open-sheet { display:flex; align-items:center; gap:4px; margin-top:5px; font-size:12px; }
 .invoice-app .iv-sheet-name #open-sheet svg { width:13px; height:13px; }
 .invoice-app .sheet-actions,.invoice-app .summary-actions { display:flex; gap:20px; flex-wrap:wrap; margin-top:12px; }
