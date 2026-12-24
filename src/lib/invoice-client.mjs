@@ -1036,8 +1036,8 @@ function renderHistory() {
   $('history-empty').textContent = workbook?.invoices.length ? 'No transactions for this selection.' : 'No saved invoices yet.';
   $('history-head').hidden = !records.length;
   $('history-summary').hidden = !workbook;
-  const unpaid = records.reduce((sum, record) => sum + (record.invoice.status === 'paid' ? 0 : invoiceTotal(record.invoice)), 0);
-  $('history-summary').textContent = `${records.length} ${records.length === 1 ? 'invoice' : 'invoices'} · ${formatMoney(unpaid)} unpaid`;
+  const amount = paid => formatMoney(records.reduce((sum, record) => sum + ((record.invoice.status === 'paid') === paid ? invoiceTotal(record.invoice) : 0), 0));
+  $('history-summary').textContent = `${records.length} ${records.length === 1 ? 'invoice' : 'invoices'} · ${amount(true)} paid · ${amount(false)} unpaid`;
   document.querySelectorAll('[data-status]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.status === historyStatus)));
   for (const record of records.slice(historyPage * 10, historyPage * 10 + 10)) {
     const saved = record.invoice, paid = saved.status === 'paid';
