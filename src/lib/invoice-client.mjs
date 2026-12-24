@@ -9,6 +9,7 @@ import { prepareSignatureImage } from './invoice-signature.mjs';
 import { prepareGoogle, preparePicker, chooseSheet } from './invoice-google.mjs';
 import { loadDevice, saveDevice, forgetDevice, FORGET_KEY, loadGoogleSession, saveGoogleSession, clearGoogleSession, loadFeatures, saveFeatures, OPTIONAL_FEATURES } from './invoice-storage.mjs';
 import { draftSaveStatus, invoiceSheetStatus, invoiceSaveHelp, exportSheetStatus, businessSaveStatus } from './invoice-status.mjs';
+import { paidTotals } from './invoice-totals.mjs';
 import { createBusinessController } from './business-client.mjs';
 import { clearBusinessBooks } from './business-storage.mjs';
 
@@ -1005,10 +1006,30 @@ function renderCloudRecords() {
   $('history-count').hidden = !workbook;
   updateCloudControls();
 }
+const monthFormatter = new Intl.DateTimeFormat('en-SG', { month: 'long', year: 'numeric', timeZone: 'Asia/Singapore' });
+function renderPaidTotals(customer) {
+  const totals = paidTotals((workbook?.invoices || []).filter(record => !customer || record.customerId === customer), workbook?.customers);
+  $('paid-totals').hidden = !workbook?.invoices.length;
+  $('paid-total').textContent = formatMoney(totals.total);
+  $('paid-totals-scope').textContent = customer ? ` from ${workbook.customers.find(item => item.id === customer)?.name}` : '';
+  $('paid-totals-empty').hidden = totals.count > 0;
+  $('paid-months').hidden = !totals.count;
+  // One selected customer is already the whole total, so only their months are useful.
+  $('paid-customers').hidden = !totals.count || !!customer;
+  const fill = (id, groups, label) => $(id).tBodies[0].replaceChildren(...groups.map(group => {
+    const row = document.createElement('tr'), heading = document.createElement('th');
+    heading.scope = 'row'; heading.textContent = label(group); row.append(heading);
+    for (const value of [group.count, formatMoney(group.total)]) row.insertCell().textContent = value;
+    return row;
+  }));
+  fill('paid-months', totals.months, group => monthFormatter.format(new Date(`${group.month}-15T12:00:00+08:00`)));
+  fill('paid-customers', totals.customers, group => group.name);
+}
 function renderHistory() {
   const customer = $('history-customer').value, list = $('history-list');
   const records = (workbook?.invoices || []).filter(record => (!customer || record.customerId === customer)
     && (historyStatus === 'all' || record.invoice.status === historyStatus));
+  renderPaidTotals(customer);
   list.replaceChildren(); historyCount = records.length;
   historyPage = Math.min(historyPage, Math.max(0, Math.ceil(records.length / 10) - 1));
   $('history-empty').hidden = !workbook || records.length > 0;

@@ -93,6 +93,16 @@ body { margin:0; }
 .invoice-app .iv-status-filters button[aria-pressed=true] { background:var(--iv-surface); color:var(--iv-text); box-shadow:0 1px 3px #183b2712; }
 .invoice-app .iv-customer-mode { width:fit-content; max-width:100%; margin-bottom:16px; }
 .invoice-app .iv-customer-mode button { min-height:44px; padding-inline:12px; white-space:nowrap; }
+.invoice-app .iv-paid-totals { margin-top:20px; padding:6px 14px; border:1px solid var(--iv-line); border-radius:7px; background:var(--iv-soft); }
+.invoice-app .iv-paid-totals[open] { padding-bottom:14px; }
+.invoice-app .iv-paid-totals summary { color:var(--iv-text); font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+.invoice-app .iv-paid-totals summary strong { float:right; margin-left:12px; font-size:16px; font-weight:650; font-variant-numeric:tabular-nums; }
+.invoice-app .iv-paid-totals .business-statement { margin:14px 0 20px; }
+.invoice-app .iv-paid-totals .business-statement :is(th,td) { padding:9px 0; }
+.invoice-app .iv-paid-totals .business-statement thead th { color:var(--iv-muted); font-size:11px; }
+.invoice-app .iv-paid-totals .business-statement tr>:first-child { padding-right:18px; overflow-wrap:anywhere; }
+.invoice-app .iv-paid-totals .business-statement tr>:not(:first-child) { width:110px; text-align:right; }
+.invoice-app .iv-paid-totals .business-statement tr>:nth-child(2) { width:60px; }
 .invoice-app .iv-history-summary { margin:24px 0 14px; color:var(--iv-muted); font-size:12px; }
 .invoice-app .iv-history-head,.invoice-app .iv-history-row { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) 85px 66px 180px; gap:12px; align-items:center; }
 .invoice-app .iv-history-head { padding-bottom:11px; color:var(--iv-muted); font-size:11px; }
