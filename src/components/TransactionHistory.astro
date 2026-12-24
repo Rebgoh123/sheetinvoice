@@ -10,6 +10,13 @@ import Icon from './InvoiceIcon.astro';
     <div><span id="history-status-label" class="field-label">Payment status</span><div class="iv-status-filters" role="group" aria-labelledby="history-status-label"><button type="button" data-status="all" aria-pressed="true">All</button><button type="button" data-status="unpaid" aria-pressed="false">Unpaid</button><button type="button" data-status="paid" aria-pressed="false">Paid</button></div></div>
   </div>
   <p id="history-feedback" class="iv-feedback" role="status" hidden></p><button id="undo-delete" class="iv-text-button" type="button" hidden>Undo deletion</button>
+  <details id="paid-totals" class="iv-notes iv-paid-totals" hidden>
+    <summary>Total paid<span id="paid-totals-scope"></span><strong id="paid-total"></strong></summary>
+    <p id="paid-totals-empty" class="field-help" hidden>No paid invoices yet.</p>
+    <table id="paid-months" class="business-statement"><caption>Paid per month</caption><thead><tr><th scope="col">Month</th><th scope="col">Invoices</th><th scope="col">Paid</th></tr></thead><tbody></tbody></table>
+    <table id="paid-customers" class="business-statement"><caption>Paid per customer</caption><thead><tr><th scope="col">Customer</th><th scope="col">Invoices</th><th scope="col">Paid</th></tr></thead><tbody></tbody></table>
+    <p class="field-help">Months follow each invoice’s Paid on date. Edit an invoice to change it. Older invoices without one use the date they were marked paid, or their invoice date if they were first saved as paid. Deleted invoices are not counted.</p>
+  </details>
   <p id="history-summary" class="iv-history-summary" role="status" hidden></p>
   <div id="history-head" class="iv-history-head" aria-hidden="true" hidden><span>Invoice / date</span><span>Customer / service</span><span class="iv-right">Amount</span><span>Status</span><span></span></div>
   <ul id="history-list" class="history-list" aria-label="Saved transactions"></ul>

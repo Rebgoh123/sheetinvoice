@@ -1,4 +1,4 @@
-import { SELLER_FIELDS, normalizeSeller, normalizeSavedItem, normalizeInvoice, validateInvoice, validateSeller, invoiceTotal, lineTotal, priceInCents, whatsappNumber, invoiceNumberStartError, messageTemplateFromPrefix } from './invoice.mjs';
+import { SELLER_FIELDS, normalizeSeller, normalizeSavedItem, normalizeInvoice, validateInvoice, validateSeller, invoiceTotal, lineTotal, priceInCents, whatsappNumber, invoiceNumberStartError, messageTemplateFromPrefix, singaporeDate } from './invoice.mjs';
 import { DESIGN_SETTINGS, normalizeDesign, validateDesign } from './invoice-design.mjs';
 import { BUSINESS_TAB, BUSINESS_HEADER, parseBusinessRows, applyBusinessEntry, validateBusinessBook } from './business.mjs';
 
@@ -81,7 +81,7 @@ export function parseWorkbook(metadata, ranges) {
   let businessRecords = [], businessWarning = '';
   try { businessRecords = parseBusinessRows(optional[BUSINESS_TAB]); } catch (error) { businessWarning = error.message; }
   // Rows are revisions. Append order is authoritative, including saves from another phone.
-  const latest = new Map();
+  const latest = new Map(), payments = new Map();
   for (const values of tables.Invoices) {
     if (!uuidPattern.test(values[0] || '') || !uuidPattern.test(values[1] || '')) continue;
     const snapshot = safeJson(values[9]);
@@ -90,7 +90,13 @@ export function parseWorkbook(metadata, ranges) {
       continue;
     }
     const invoice = normalizeInvoice(snapshot);
-    if (invoice && !validateInvoice(invoice).length) latest.set(values[0], { id: values[0], revision: values[1], customerId: values[5], savedAt: values[2], invoice });
+    if (invoice && !validateInvoice(invoice).length) {
+      // Use the entered payment date. Older records have none: the first paid revision after an unpaid one dates them.
+      const previous = payments.get(values[0]), paid = invoice.status === 'paid';
+      const paidOn = !paid ? null : invoice.paidDate || (!previous ? null : previous.paid ? previous.paidOn : savedDate(values[2]));
+      payments.set(values[0], { paid, paidOn });
+      latest.set(values[0], { id: values[0], revision: values[1], customerId: values[5], savedAt: values[2], paidOn, invoice });
+    }
   }
   const customers = new Map();
   for (const values of tables.Customers) {
@@ -103,6 +109,7 @@ export function parseWorkbook(metadata, ranges) {
     invoices: [...latest.values()].filter(record => !record.deleted).reverse(),
     deletedInvoices: [...latest.values()].filter(record => record.deleted) };
 }
+const savedDate = value => typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? singaporeDate(new Date(value)) : null;
 function safeJson(value) { try { return JSON.parse(value); } catch { return null; } }
 
 function parseDesign(values) {
