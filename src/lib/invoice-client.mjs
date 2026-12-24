@@ -1027,7 +1027,7 @@ function paidRow(label, group) {
   for (const value of [group.count, formatMoney(group.total)]) row.insertCell().textContent = value;
   return row;
 }
-const showPaidCustomers = createLoadMore({ list: $('paid-customers').tBodies[0], controls: $('paid-customers-more'), renderRow: group => paidRow(group.name, group) });
+const showPaidCustomers = createLoadMore({ list: $('paid-customers').tBodies[0], controls: $('paid-customers-more'), beforeMore: renderHistory, onMore: updateCloudControls, renderRow: group => paidRow(group.name, group) });
 function renderPaidTotals(customer) {
   const totals = paidTotals((workbook?.invoices || []).filter(record => !customer || record.customerId === customer), workbook?.customers);
   $('paid-totals').hidden = !workbook?.invoices.length;
@@ -1054,7 +1054,7 @@ function renderHistory() {
   document.querySelectorAll('[data-status]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.status === historyStatus)));
   showHistory(records, [workbook?.id, customer, historyStatus].join());
 }
-const showHistory = createLoadMore({ list: $('history-list'), controls: $('history-more'), onMore: updateCloudControls, renderRow: record => {
+const showHistory = createLoadMore({ list: $('history-list'), controls: $('history-more'), beforeMore: renderHistory, onMore: updateCloudControls, renderRow: record => {
   const saved = record.invoice, paid = saved.status === 'paid';
   const row = $('history-row-template').content.firstElementChild.cloneNode(true);
   row.dataset.recordId = record.id; row.dataset.revision = record.revision;
