@@ -75,6 +75,8 @@ function updateNumberingWarning(message = invoiceNumberStartError(numberStart)) 
   $('numbering-warning').hidden = !message;
 }
 function suggestedNumber(next = workbook, forCustomer = customerId) {
+  // While a remembered Sheet is disconnected, other invoices may have taken the next number. Reconnecting applies it.
+  if (!next && recordWorkbookId) return null;
   const usedNumbers = (businessUI?.records() || []).filter(entry => entry.type === 'sale').map(entry => entry.data.number);
   return continueInvoiceNumber({ start: next ? next.numberStart : numberStart, rows: next?.tables.Invoices, lastNumber, usedNumbers,
     perCustomer: next ? next.numberPerCustomer : numberPerCustomer, customerId: forCustomer });
@@ -83,11 +85,12 @@ function suggestedNumber(next = workbook, forCustomer = customerId) {
 function rememberNumber(record, savedToSheet) {
   if (record.baseRevision) return;
   lastNumber = record.invoice.number.trim();
-  // This number is already on a generated file, so connecting a Sheet later must not change it.
+  // This number is already on a generated file or confirmed job, so connecting a Sheet later must not change it.
   if (!savedToSheet && recordId === record.id) automaticNumber = null;
 }
 function applyNumbering(next) {
   if (baseRevision || automaticNumber !== invoice.number || next.tables.Invoices.some(row => row[0] === recordId)) return;
+  if (businessUI?.records().some(entry => entry.type === 'sale' && entry.id === recordId)) { automaticNumber = null; return; }
   try {
     let number = suggestedNumber(next);
     // Do not leave the previous customer's next number on another customer's invoice.
@@ -872,6 +875,7 @@ businessUI = createBusinessController({
   onCloudError: cloudError, onWorkbook: next => useWorkbook(next, { businessOnly: true }),
   showView, addItem: addBusinessItem, readInvoice: readBusinessInvoice, openJob: openBusinessJob,
   onConfirmed: (result, payload) => {
+    if (result.local) rememberNumber(payload, false);
     if (!result.local && recordId === payload.id) {
       baseRevision = payload.revision;
       if (revision === payload.version) { customerId = result.customerId; dirty = false; resetUndo = null; }

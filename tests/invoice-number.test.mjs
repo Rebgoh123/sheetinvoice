@@ -29,6 +29,14 @@ test('an invoice generated without the Sheet is continued, but a device number a
   assert.equal(continueInvoiceNumber({ rows: [row('a', 'INV-7'), row('b', 'INV-8')], lastNumber: 'INV-7' }), 'INV-9');
 });
 
+test('connecting a Sheet continues its series, not a different one tried on this device', () => {
+  const rows = [row('a', 'INV-0040'), row('b', 'INV-0041')];
+  assert.equal(continueInvoiceNumber({ rows, lastNumber: 'TEST-1' }), 'INV-0042');
+  assert.equal(continueInvoiceNumber({ rows, lastNumber: 'INV-0003' }), 'INV-0042');
+  assert.equal(continueInvoiceNumber({ rows, lastNumber: 'inv-0050' }), 'inv-0051');
+  assert.equal(continueInvoiceNumber({ rows: [row('a', '261224-ABCDEF')], lastNumber: 'TEST-1' }), 'TEST-2');
+});
+
 test('a configured starting number still selects the series and continues after its highest number', () => {
   const rows = [row('a', 'INV-0009'), row('b', 'INV-0003'), row('c', 'OTHER-50')];
   assert.equal(continueInvoiceNumber({ start: 'INV-0001', rows }), 'INV-0010');

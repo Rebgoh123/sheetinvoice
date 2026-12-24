@@ -115,11 +115,17 @@ export function continueInvoiceNumber({ start = '', rows = [], lastNumber = '', 
   // A Map keeps each invoice at its original position, so re-saving an old invoice does not make it the last one.
   const issued = [...new Map(rows.map(row => [row[0], row])).values()]
     .filter(row => !perCustomer || (customerId && row[5] === customerId)).map(row => clean(row[3]));
-  // A device number missing from the Sheet was generated without it, after the rows we know about.
-  if (!perCustomer && !rows.some(row => clean(row[3]) === clean(lastNumber))) issued.push(clean(lastNumber));
-  const last = issued.findLast(number => number && !isRandomNumber(number) && !invoiceNumberStartError(number));
+  const sequential = number => number && !isRandomNumber(number) && !invoiceNumberStartError(number);
+  const split = number => number.match(/^(.*?)(\d+)$/).slice(1);
+  let last = issued.findLast(sequential);
+  const device = clean(lastNumber);
+  if (!perCustomer && sequential(device)) {
+    // The Sheet chooses the series. A device number only moves it forward, e.g. after generating without the Sheet.
+    const [prefix, digits] = split(device), [sheetPrefix, sheetDigits] = last ? split(last) : [];
+    if (!last || (prefix.toUpperCase() === sheetPrefix.toUpperCase() && BigInt(digits) > BigInt(sheetDigits))) last = device;
+  }
   if (!last) return start ? nextInvoiceNumber(start, used) : null;
-  const [, prefix, digits] = last.match(/^(.*?)(\d+)$/);
+  const [prefix, digits] = split(last);
   const taken = new Set(used.map(number => number.toUpperCase()));
   let next = BigInt(digits), result;
   do result = prefix + String(++next).padStart(digits.length, '0'); while (taken.has(result.toUpperCase()));
