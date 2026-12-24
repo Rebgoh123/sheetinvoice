@@ -10,6 +10,7 @@ import { prepareGoogle, preparePicker, chooseSheet } from './invoice-google.mjs'
 import { loadDevice, saveDevice, forgetDevice, FORGET_KEY, loadGoogleSession, saveGoogleSession, clearGoogleSession, loadFeatures, saveFeatures, OPTIONAL_FEATURES } from './invoice-storage.mjs';
 import { draftSaveStatus, invoiceSheetStatus, invoiceSaveHelp, exportSheetStatus, businessSaveStatus } from './invoice-status.mjs';
 import { paidTotals, paymentDate } from './invoice-totals.mjs';
+import { createLoadMore } from './load-more.mjs';
 import { createBusinessController } from './business-client.mjs';
 import { clearBusinessBooks } from './business-storage.mjs';
 
@@ -36,7 +37,7 @@ let checkingAccess = false;
 let businessUI = null, businessBusy = false;
 let recordId = remembered?.recordId || crypto.randomUUID(), recordRevision = remembered?.recordRevision || crypto.randomUUID(), customerId = remembered?.customerId || null, recordWorkbookId = remembered?.workbookId || null;
 let recordWorkbookName = remembered?.workbookName || '';
-let baseRevision = remembered?.baseRevision || null, historyPage = 0, historyCount = 0;
+let baseRevision = remembered?.baseRevision || null;
 let features = loadFeatures();
 let activeView = 'invoice', previousView = 'invoice', customerMode = 'new', historyStatus = 'all';
 const paymentRetries = new Map(), deletionRetries = new Map();
@@ -965,8 +966,6 @@ function updateCloudControls() {
   $('history-customer').disabled = !workbook || cloudBusy;
   document.querySelectorAll('[data-status]').forEach(button => button.disabled = !workbook || cloudBusy);
   for (const button of $('history-list').querySelectorAll('button')) button.disabled = cloudBusy;
-  $('history-previous').disabled = cloudBusy || historyPage === 0;
-  $('history-next').disabled = cloudBusy || historyPage >= Math.ceil(historyCount / 10) - 1;
   for (const control of [$('new-invoice'), $('history-new-invoice'), $('clear-device'), $('saved-customer'), ...document.querySelectorAll('[data-customer-mode]')]) control.disabled = draftBusy;
   $('connection-label').textContent = workbook ? googleBusy || businessBusy ? 'Working with Google Sheet…' : 'Sheet connected' : restoringSession ? 'Restoring Sheet…' : googleBusy ? 'Connecting…' : sheets ? 'Choose a Sheet' : recordWorkbookId ? 'Reconnect Sheet' : 'Not connected';
   $('connection-status').dataset.connected = String(!!workbook);
@@ -1008,7 +1007,7 @@ function renderCloudRecords() {
   $('saved-customer').value = customerId || '';
   $('history-customer').value = workbook?.customers.some(customer => customer.id === selectedFilter) ? selectedFilter : '';
   if (!workbook) {
-    historyStatus = 'all'; historyPage = 0; paymentRetries.clear(); deletionRetries.clear(); lastDeleted = null;
+    historyStatus = 'all'; paymentRetries.clear(); deletionRetries.clear(); lastDeleted = null;
     pendingDeletion = null; $('delete-transaction').close();
     pendingEdit = null; $('replace-draft').close();
     $('history-feedback').textContent = ''; $('history-feedback').hidden = true;
@@ -1022,6 +1021,13 @@ function renderCloudRecords() {
   updateCloudControls();
 }
 const monthFormatter = new Intl.DateTimeFormat('en-SG', { month: 'long', year: 'numeric', timeZone: 'Asia/Singapore' });
+function paidRow(label, group) {
+  const row = document.createElement('tr'), heading = document.createElement('th');
+  heading.scope = 'row'; heading.textContent = label; row.append(heading);
+  for (const value of [group.count, formatMoney(group.total)]) row.insertCell().textContent = value;
+  return row;
+}
+const showPaidCustomers = createLoadMore({ list: $('paid-customers').tBodies[0], controls: $('paid-customers-more'), renderRow: group => paidRow(group.name, group) });
 function renderPaidTotals(customer) {
   const totals = paidTotals((workbook?.invoices || []).filter(record => !customer || record.customerId === customer), workbook?.customers);
   $('paid-totals').hidden = !workbook?.invoices.length;
@@ -1031,22 +1037,14 @@ function renderPaidTotals(customer) {
   $('paid-months').hidden = !totals.count;
   // One selected customer is already the whole total, so only their months are useful.
   $('paid-customers').hidden = !totals.count || !!customer;
-  const fill = (id, groups, label) => $(id).tBodies[0].replaceChildren(...groups.map(group => {
-    const row = document.createElement('tr'), heading = document.createElement('th');
-    heading.scope = 'row'; heading.textContent = label(group); row.append(heading);
-    for (const value of [group.count, formatMoney(group.total)]) row.insertCell().textContent = value;
-    return row;
-  }));
-  fill('paid-months', totals.months, group => monthFormatter.format(new Date(`${group.month}-15T12:00:00+08:00`)));
-  fill('paid-customers', totals.customers, group => group.name);
+  $('paid-months').tBodies[0].replaceChildren(...totals.months.map(group => paidRow(monthFormatter.format(new Date(`${group.month}-15T12:00:00+08:00`)), group)));
+  showPaidCustomers(customer ? [] : totals.customers, workbook?.id);
 }
 function renderHistory() {
-  const customer = $('history-customer').value, list = $('history-list');
+  const customer = $('history-customer').value;
   const records = (workbook?.invoices || []).filter(record => (!customer || record.customerId === customer)
     && (historyStatus === 'all' || record.invoice.status === historyStatus));
   renderPaidTotals(customer);
-  list.replaceChildren(); historyCount = records.length;
-  historyPage = Math.min(historyPage, Math.max(0, Math.ceil(records.length / 10) - 1));
   $('history-empty').hidden = !workbook || records.length > 0;
   $('history-empty').textContent = workbook?.invoices.length ? 'No transactions for this selection.' : 'No saved invoices yet.';
   $('history-head').hidden = !records.length;
@@ -1054,24 +1052,23 @@ function renderHistory() {
   const amount = paid => formatMoney(records.reduce((sum, record) => sum + ((record.invoice.status === 'paid') === paid ? invoiceTotal(record.invoice) : 0), 0));
   $('history-summary').textContent = `${records.length} ${records.length === 1 ? 'invoice' : 'invoices'} · ${amount(true)} paid · ${amount(false)} unpaid`;
   document.querySelectorAll('[data-status]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.status === historyStatus)));
-  for (const record of records.slice(historyPage * 10, historyPage * 10 + 10)) {
-    const saved = record.invoice, paid = saved.status === 'paid';
-    const row = $('history-row-template').content.firstElementChild.cloneNode(true);
-    row.dataset.recordId = record.id; row.dataset.revision = record.revision;
-    for (const [field, value] of Object.entries({ number: saved.number, date: displayDate(saved.date), customer: saved.customer.name,
-      service: saved.items.map(item => item.description).join(', '), amount: formatMoney(invoiceTotal(saved)) })) row.querySelector(`[data-field="${field}"]`).textContent = value;
-    const badge = row.querySelector('[data-field="status"]');
-    badge.className = `iv-small-badge iv-badge-${paid ? 'paid' : 'unpaid'}`; badge.textContent = paid ? 'Paid' : 'Unpaid';
-    for (const [action, label] of [['open', 'Open'], ['edit', 'Edit'], ['pay', 'Mark paid:'], ['delete', 'Delete']]) {
-      const button = row.querySelector(`[data-action="${action}"]`);
-      button.title = `${label} invoice ${saved.number} for ${saved.customer.name}`; button.setAttribute('aria-label', button.title);
-    }
-    row.querySelector('[data-action="pay"]').hidden = paid;
-    list.append(row);
-  }
-  $('history-pagination').hidden = records.length <= 10;
-  $('history-page').textContent = records.length ? `${historyPage * 10 + 1}–${Math.min((historyPage + 1) * 10, records.length)} of ${records.length}` : '';
+  showHistory(records, [workbook?.id, customer, historyStatus].join());
 }
+const showHistory = createLoadMore({ list: $('history-list'), controls: $('history-more'), onMore: updateCloudControls, renderRow: record => {
+  const saved = record.invoice, paid = saved.status === 'paid';
+  const row = $('history-row-template').content.firstElementChild.cloneNode(true);
+  row.dataset.recordId = record.id; row.dataset.revision = record.revision;
+  for (const [field, value] of Object.entries({ number: saved.number, date: displayDate(saved.date), customer: saved.customer.name,
+    service: saved.items.map(item => item.description).join(', '), amount: formatMoney(invoiceTotal(saved)) })) row.querySelector(`[data-field="${field}"]`).textContent = value;
+  const badge = row.querySelector('[data-field="status"]');
+  badge.className = `iv-small-badge iv-badge-${paid ? 'paid' : 'unpaid'}`; badge.textContent = paid ? 'Paid' : 'Unpaid';
+  for (const [action, label] of [['open', 'Open'], ['edit', 'Edit'], ['pay', 'Mark paid:'], ['delete', 'Delete']]) {
+    const button = row.querySelector(`[data-action="${action}"]`);
+    button.title = `${label} invoice ${saved.number} for ${saved.customer.name}`; button.setAttribute('aria-label', button.title);
+  }
+  row.querySelector('[data-action="pay"]').hidden = paid;
+  return row;
+} });
 $('history-list').addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
   if (!button || googleBusy || generating || sharing) return;
@@ -1189,9 +1186,8 @@ $('undo-delete').addEventListener('click', () => cloudAction(async () => {
   workbook = saved.workbook; lastDeleted = null;
   renderCloudRecords(); $('history-feedback').textContent = `${target.record.invoice.number} restored.`; $('history-feedback').hidden = false;
 }));
-$('history-customer').addEventListener('change', () => { historyPage = 0; renderHistory(); updateCloudControls(); });
-document.querySelectorAll('[data-status]').forEach(button => button.addEventListener('click', () => { historyStatus = button.dataset.status; historyPage = 0; renderHistory(); updateCloudControls(); }));
-for (const [id, direction] of [['history-previous', -1], ['history-next', 1]]) $(id).addEventListener('click', () => { historyPage += direction; renderHistory(); updateCloudControls(); });
+$('history-customer').addEventListener('change', () => { renderHistory(); updateCloudControls(); });
+document.querySelectorAll('[data-status]').forEach(button => button.addEventListener('click', () => { historyStatus = button.dataset.status; renderHistory(); updateCloudControls(); }));
 function useWorkbook(next, { businessOnly = false, render = true } = {}) {
   if (recordWorkbookId && recordWorkbookId !== next.id) {
     recordId = crypto.randomUUID(); baseRevision = null; recordRevision = crypto.randomUUID(); customerId = null;

@@ -251,7 +251,8 @@ export class InvoiceSheets {
     const metadata = await this.request(`${SHEETS}/${id}?fields=spreadsheetId,properties(title),sheets(properties(sheetId,title,gridProperties(rowCount)))`);
     const query = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE' });
     for (const title of Object.keys(TABLES)) {
-      const rows = metadata.sheets.find(sheet => sheet.properties.title === title)?.properties.gridProperties?.rowCount || 1000;
+      // Item rows are a readable copy for people; the app only checks their header. Each invoice’s JSON is what it loads.
+      const rows = title === 'Invoice items' ? 1 : metadata.sheets.find(sheet => sheet.properties.title === title)?.properties.gridProperties?.rowCount || 1000;
       query.append('ranges', `'${title}'!A1:K${Math.min(rows, 10001)}`);
     }
     for (const title of Object.keys(optionalTables)) {

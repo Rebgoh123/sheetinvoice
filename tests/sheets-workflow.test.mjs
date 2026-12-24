@@ -315,3 +315,19 @@ test('per-customer numbering is off by default, saves to Settings and survives s
   wb = await client.saveSeller(wb.id, seller, '', false);
   assert.equal(wb.numberPerCustomer, false);
 });
+
+test('a workbook with more than 10,000 item rows still loads, without downloading those rows', async () => {
+  const google = googleFixture(), requested = [];
+  const client = new InvoiceSheets({ token: 'qa-only-token', expiresAt: Date.now() + 60000, fetcher: (url, options) => { requested.push(new URL(url)); return google.fetcher(url, options); } });
+  let wb = await client.create('Large workbook test', { name: 'QA Services' });
+  const invoice = draft([{ description: 'Service', quantity: '1', price: '85' }]);
+  wb = (await client.save(wb.id, { id: crypto.randomUUID(), revision: crypto.randomUUID(), baseRevision: null, invoice })).workbook;
+  const items = google.tab('Invoice items');
+  for (let i = 0; i < 12000; i++) items.rows.push(['old', 'old', 1, 'Service', 1, 8500, 8500]);
+  items.properties.gridProperties.rowCount = items.rows.length;
+  requested.length = 0;
+  wb = await client.load(wb.id);
+  assert.equal(wb.invoices.length, 1);
+  const ranges = requested.find(url => url.pathname.endsWith('values:batchGet')).searchParams.getAll('ranges');
+  assert.ok(ranges.includes("'Invoice items'!A1:K1"));
+});

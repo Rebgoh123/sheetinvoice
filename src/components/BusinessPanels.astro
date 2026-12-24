@@ -1,5 +1,6 @@
 ---
 import Icon from './InvoiceIcon.astro';
+import LoadMore from './LoadMore.astro';
 import { COST_CATEGORIES } from '../lib/business.mjs';
 ---
 <section id="catalog-panel" class="iv-panel" role="tabpanel" aria-labelledby="catalog-tab" hidden>
@@ -29,6 +30,7 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
   <div class="business-list-heading"><h2>Saved services &amp; products</h2><label class="iv-paid-check"><input id="catalog-show-archived" type="checkbox" />Show archived</label></div>
   <p id="catalog-empty" class="iv-empty">Add a service to start invoicing, or a product to track its cost and stock.</p>
   <ul id="catalog-list" class="business-record-list" aria-label="Services and products"></ul>
+  <LoadMore id="catalog-more-rows" />
 
 </section>
 
@@ -51,6 +53,7 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
   <div class="business-list-heading"><h2>Recorded costs</h2><label class="iv-paid-check"><input id="cost-show-removed" type="checkbox" />Show removed</label></div>
   <p id="costs-empty" class="iv-empty">No costs recorded. Add an expense or link a direct cost to a job.</p>
   <ul id="cost-list" class="business-record-list" aria-label="Recorded business costs"></ul>
+  <LoadMore id="cost-more" />
 </section>
 
 <section id="reports-panel" class="iv-panel" role="tabpanel" aria-labelledby="reports-tab" hidden>
@@ -70,7 +73,7 @@ import { COST_CATEGORIES } from '../lib/business.mjs';
       <tr class="business-subtotal"><th scope="row">Operating profit / loss</th><td id="pnl-profit-total"></td></tr>
     </tbody></table>
     <p class="field-help">Accrual management report before tax and financing costs. Profit reflects recorded costs only. Tax, interest and depreciation are not calculated automatically. Use one consistent tax treatment for the amounts you enter.</p>
-    <details class="iv-notes business-report-detail" open><summary>Confirmed sales &amp; jobs</summary><label class="iv-paid-check"><input id="pnl-show-reversed" type="checkbox" />Show reversed confirmations</label><ul id="pnl-jobs" class="business-record-list" aria-label="Confirmed sales and jobs"></ul><p id="pnl-no-jobs" class="field-help">No confirmed jobs in this month. Confirm a sale or job from the Invoice tab.</p></details>
+    <details class="iv-notes business-report-detail" open><summary>Confirmed sales &amp; jobs</summary><label class="iv-paid-check"><input id="pnl-show-reversed" type="checkbox" />Show reversed confirmations</label><ul id="pnl-jobs" class="business-record-list" aria-label="Confirmed sales and jobs"></ul><LoadMore id="pnl-jobs-more" /><p id="pnl-no-jobs" class="field-help">No confirmed jobs in this month. Confirm a sale or job from the Invoice tab.</p></details>
     <details class="iv-notes business-report-detail"><summary>Costs by category</summary><ul id="pnl-categories" class="business-record-list" aria-label="Monthly cost categories"></ul></details>
   </div>
 </section>

@@ -1,5 +1,6 @@
 ---
 import Icon from './InvoiceIcon.astro';
+import LoadMore from './LoadMore.astro';
 ---
 <section id="history-panel" class="iv-panel" role="tabpanel" aria-labelledby="history-tab" hidden>
   <div class="iv-title-row"><h1>Past transactions</h1><button id="history-new-invoice" class="iv-button iv-primary" type="button"><Icon name="plus" />New invoice</button></div>
@@ -15,13 +16,14 @@ import Icon from './InvoiceIcon.astro';
     <p id="paid-totals-empty" class="field-help" hidden>No paid invoices yet.</p>
     <table id="paid-months" class="business-statement"><caption>Paid per month</caption><thead><tr><th scope="col">Month</th><th scope="col">Invoices</th><th scope="col">Paid</th></tr></thead><tbody></tbody></table>
     <table id="paid-customers" class="business-statement"><caption>Paid per customer</caption><thead><tr><th scope="col">Customer</th><th scope="col">Invoices</th><th scope="col">Paid</th></tr></thead><tbody></tbody></table>
+    <LoadMore id="paid-customers-more" />
     <p class="field-help">Months follow each invoice’s Paid on date. Edit an invoice to change it. Older invoices without one use the date they were marked paid, or their invoice date if they were first saved as paid. Deleted invoices are not counted.</p>
   </details>
   <p id="history-summary" class="iv-history-summary" role="status" hidden></p>
   <div id="history-head" class="iv-history-head" aria-hidden="true" hidden><span>Invoice / date</span><span>Customer / service</span><span class="iv-right">Amount</span><span>Status</span><span></span></div>
   <ul id="history-list" class="history-list" aria-label="Saved transactions"></ul>
   <p id="history-empty" class="iv-empty" hidden>No saved invoices yet.</p>
-  <div id="history-pagination" class="history-pagination" hidden><button id="history-previous" class="iv-text-button" type="button">Previous</button><span id="history-page" role="status"></span><button id="history-next" class="iv-text-button" type="button">Next</button></div>
+  <LoadMore id="history-more" />
   <dialog id="delete-transaction" class="iv-dialog" aria-labelledby="delete-transaction-heading" aria-describedby="delete-transaction-description"><h2 id="delete-transaction-heading">Delete transaction?</h2><p id="delete-transaction-description"></p><div class="sheet-actions"><button id="cancel-delete" class="iv-button" type="button" autofocus>Cancel</button><button id="confirm-delete" class="iv-button iv-danger" type="button">Delete transaction</button></div></dialog>
 </section>
 <template id="history-row-template">
