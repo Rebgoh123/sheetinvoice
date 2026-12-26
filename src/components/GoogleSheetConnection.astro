@@ -4,11 +4,11 @@ import SheetConnection from 'sheet-connect/SheetConnection.astro';
 <SheetConnection
   prefix="iv"
   summary="Device only · Connect to keep records in your Google Sheet."
-  status="Connect your Google Sheet to keep customers, invoices and business details together."
+  about="Connect your Google Sheet to keep customers, invoices and business details together."
   storage="Connected records stay in your Sheet. Drafts and business books also have readable copies on this device."
   question="Where should we keep your invoices?"
   newName="My invoices"
 >
-  <p class="field-help" data-business-mode role="status"></p>
+  <p data-business-mode role="status"></p>
 </SheetConnection>
 <p id="business-record-warning" class="notice" role="status" hidden></p>
