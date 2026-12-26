@@ -3,7 +3,7 @@ import {
   formatMoney, displayDate, validateInvoice, invoiceSummary, whatsappUrl, invoiceFilename, priceInCents,
   continueInvoiceNumber, isRandomNumber, invoiceNumberStartError, sellerHeaderLines, singaporeDate,
 } from "./invoice.mjs";
-import { sheetMenu, showSheetChoices } from 'sheet-connect';
+import { sheetDetails, sheetMenu, showSheetChoices } from 'sheet-connect';
 import { InvoiceSheets, DESIGN_TAB } from './invoice-sheets.mjs';
 import { normalizeDesign } from './invoice-design.mjs';
 import { prepareSignatureImage } from './invoice-signature.mjs';
@@ -928,7 +928,7 @@ function disconnectAndClear(broadcast = true) {
   if (!cleared) $('device-storage-status').textContent = 'This browser could not clear remembered data. Clear this site’s storage in your browser settings.';
 }
 
-const menu = sheetMenu();
+const menu = sheetMenu(), details = sheetDetails();
 function updateCloudControls() {
   const cloudBusy = googleBusy || generating || businessBusy, draftBusy = (googleBusy && !!sheets) || generating || businessBusy;
   const exportBusy = cloudBusy || sharing, imageBusy = cloudBusy || signatureBusy;
@@ -1211,7 +1211,7 @@ function useWorkbook(next, { businessOnly = false, render = true } = {}) {
   }
   applyNumbering(next);
   $('sheet-setup').hidden = true;
-  $('google-status').textContent = googleUser.email;
+  $('google-status').textContent = '';
   if (render) renderCloudRecords();
   else updateCloudControls();
   persist();
@@ -1294,12 +1294,9 @@ function connectSheet() {
 }
 $('connect-google').addEventListener('click', connectSheet);
 function setSheetConnectionOpen(open) {
-  const returnFocus = !open && $('sheet-connection-panel').contains(document.activeElement);
   $('sheet-connection-panel').hidden = !open;
-  $('sheet-connection-toggle').setAttribute('aria-expanded', String(open));
-  if (returnFocus) $('sheet-connection-toggle').focus({ preventScroll: true });
 }
-$('sheet-connection-toggle').addEventListener('click', () => setSheetConnectionOpen($('sheet-connection-panel').hidden));
+$('sheet-connection-toggle').addEventListener('click', () => sheets && !googleBusy ? cloudAction(showSheetSetup) : details.open());
 $('disconnect-google').addEventListener('click', () => {
   if (!window.confirm('Disconnect and clear remembered drafts, defaults and all business books on this device? Export a business backup first if needed. Saved Google Sheet records are unchanged.')) return;
   disconnectAndClear();
@@ -1393,13 +1390,13 @@ window.addEventListener('focus', async () => {
   finally { checkingAccess = false; }
 });
 async function initializeGoogle() {
-  googleLoadFailed = false; updateCloudControls();
+  googleLoadFailed = false; $('google-status').textContent = ''; updateCloudControls();
   try {
     tokenClient = await prepareGoogle(googleConfig, connected, error => { googleBusy = false; cloudError(error); });
   } catch (error) {
     googleUnavailable = error.code === 'configuration';
     googleLoadFailed = error.code !== 'configuration';
-    if (!googleUser) $('google-status').textContent = error.message;
+    if (!googleUser && !googleUnavailable) $('google-status').textContent = error.message;
   } finally { updateCloudControls(); }
 }
 initializeGoogle();
