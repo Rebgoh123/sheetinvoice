@@ -5,6 +5,7 @@ import TransactionHistory from '../components/TransactionHistory.astro';
 import InvoiceSettings from '../components/InvoiceSettings.astro';
 import InvoicePreview from '../components/InvoicePreview.astro';
 import BusinessPanels from '../components/BusinessPanels.astro';
+import SheetMenu from 'sheet-connect/SheetMenu.astro';
 import GoogleSheetConnection from '../components/GoogleSheetConnection.astro';
 import '../styles/invoice.css';
 const title = 'SheetInvoice';
@@ -33,7 +34,7 @@ const googleConfig = {
     <div class="iv-shell">
       <header class="iv-header">
         <div class="iv-brand">SheetInvoice<span>YOUR SHEET. YOUR INVOICES.</span></div>
-        <div class="iv-account"><button id="settings-button" class="iv-icon-button" type="button" aria-label="Settings" aria-controls="settings-panel" aria-expanded="false"><Icon name="settings" /><span>Settings</span></button></div>
+        <div class="iv-account"><button id="settings-button" class="iv-icon-button" type="button" aria-label="Settings" aria-controls="settings-panel" aria-expanded="false"><Icon name="settings" /><span>Settings</span></button><SheetMenu refresh="Refresh records" /></div>
       </header>
       <GoogleSheetConnection />
       <nav class="iv-tabs" role="tablist" aria-label="Invoices">

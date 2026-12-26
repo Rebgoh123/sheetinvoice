@@ -1,8 +1,8 @@
+import { DRIVE, GoogleSheets, SHEETS, SheetsError } from 'sheet-connect';
 import { SELLER_FIELDS, normalizeSeller, normalizeSavedItem, normalizeInvoice, validateInvoice, validateSeller, invoiceTotal, lineTotal, priceInCents, whatsappNumber, invoiceNumberStartError, messageTemplateFromPrefix, singaporeDate } from './invoice.mjs';
 import { DESIGN_SETTINGS, normalizeDesign, validateDesign } from './invoice-design.mjs';
 import { BUSINESS_TAB, BUSINESS_HEADER, parseBusinessRows, applyBusinessEntry, validateBusinessBook } from './business.mjs';
 
-export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const WORKBOOK_VERSION = 'sheetinvoice-v1';
 const supportedVersions = new Set([WORKBOOK_VERSION, 'nls-invoice-v1']);
 export const TABLES = {
@@ -24,32 +24,12 @@ const businessRows = seller => {
 const NUMBER_START = 'Invoice number start';
 const NUMBERING = 'Invoice numbering';
 const numberingRow = perCustomer => [NUMBERING, perCustomer ? 'Per customer' : 'One sequence'];
-const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
-const DRIVE = 'https://www.googleapis.com/drive/v3/files';
-const idPattern = /^[a-zA-Z0-9_-]{10,200}$/;
 const uuidPattern = /^[a-f0-9-]{36}$/i;
 const cell = value => ({ userEnteredValue: typeof value === 'number' ? { numberValue: value } : { stringValue: String(value ?? '') } });
 const row = values => ({ values: values.map(cell) });
 const writeRow = (sheetId, values, index = null) => index === null
   ? { appendCells: { sheetId, rows: [row(values)], fields: 'userEnteredValue' } }
   : { updateCells: { start: { sheetId, rowIndex: index, columnIndex: 0 }, rows: [row(values)], fields: 'userEnteredValue' } };
-
-export class SheetsError extends Error {
-  constructor(message, code = 'google') { super(message); this.name = 'SheetsError'; this.code = code; }
-}
-
-export function requirePrivateFile(file, permissions) {
-  if (file.mimeType !== 'application/vnd.google-apps.spreadsheet' || file.trashed) throw new SheetsError('Choose a Google Sheet.', 'file');
-  if (!file.capabilities?.canEdit) throw new SheetsError('This Google account needs Editor access to the Sheet.', 'permission');
-  if (!Array.isArray(permissions) || !permissions.length) throw new SheetsError('Google could not verify the Sheet’s sharing settings. Ask its owner to check sharing.', 'privacy');
-  if (permissions.some(permission => permission.view === 'published' || permission.role === 'publishedReader')) {
-    throw new SheetsError('This Sheet is published to the web. Stop publishing it in Google Sheets before using it for customer records.', 'privacy');
-  }
-  if (permissions.some(permission => permission.type !== 'user')) {
-    throw new SheetsError('Keep this Sheet restricted to individual people. Remove public links, domain or group access in Google Sheets, then try again.', 'privacy');
-  }
-  return file;
-}
 
 export function parseWorkbook(metadata, ranges) {
   const tabs = Object.fromEntries((metadata.sheets || []).map(sheet => [sheet.properties.title, sheet.properties.sheetId]));
@@ -196,56 +176,16 @@ export function planBusinessSave(workbook, entries) {
   return requests;
 }
 
-export class InvoiceSheets {
-  constructor({ token, expiresAt, fetcher = globalThis.fetch }) { this.token = token; this.expiresAt = expiresAt; this.fetcher = fetcher.bind(globalThis); this.controller = new AbortController(); }
-  disconnect() { this.token = null; this.controller.abort(); }
-  async request(url, options = {}) {
-    if (!this.token || Date.now() >= this.expiresAt) throw new SheetsError('Your Google connection expired. Connect Google again; your draft is still in this tab.', 'expired');
-    const target = new URL(url);
-    if (!['https://sheets.googleapis.com', 'https://www.googleapis.com', 'https://openidconnect.googleapis.com'].includes(target.origin)) throw new SheetsError('Invalid Google API address.', 'validation');
-    let response;
-    try {
-      response = await this.fetcher(target.href, { ...options, signal: AbortSignal.any([this.controller.signal, AbortSignal.timeout(25000)]), cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers, Authorization: `Bearer ${this.token}` } });
-    } catch (error) {
-      if (this.controller.signal.aborted) throw new SheetsError('Google disconnected.', 'disconnected');
-      throw new SheetsError('Google could not be reached. Your draft is still here. Check your connection and try again.', 'network');
-    }
-    if (!response.ok) {
-      if (response.status === 401) { this.token = null; throw new SheetsError('Your Google connection expired. Connect Google again.', 'expired'); }
-      if ([403, 404].includes(response.status)) throw new SheetsError('This account cannot access that Sheet. Check its sharing permissions and choose it through Google again.', 'permission');
-      if (response.status === 429) throw new SheetsError('Google is busy. Wait a moment, then try saving again.', 'busy');
-      throw new SheetsError('Google could not finish this action. Your draft is still here. Please try again.', 'google');
-    }
-    return response.status === 204 ? {} : response.json();
-  }
-  async user() {
-    const user = await this.request('https://openidconnect.googleapis.com/v1/userinfo');
-    if (!user.sub || user.email_verified !== true) throw new SheetsError('Google could not verify this account.', 'permission');
-    return { id: user.sub, email: user.email };
-  }
-  async privateFile(id) {
-    if (!idPattern.test(id)) throw new SheetsError('Invalid Sheet ID.', 'validation');
-    const file = await this.request(`${DRIVE}/${id}?fields=id,name,mimeType,trashed,capabilities(canEdit)`);
-    const permissions = [];
-    let pageToken;
-    do {
-      const query = new URLSearchParams({ fields: 'permissions(type,role,view),nextPageToken', includePermissionsForView: 'published', pageSize: '100', ...(pageToken ? { pageToken } : {}) });
-      const page = await this.request(`${DRIVE}/${id}/permissions?${query}`);
-      permissions.push(...(page.permissions || [])); pageToken = page.nextPageToken;
-    } while (pageToken);
-    return requirePrivateFile(file, permissions);
-  }
-  async list() {
-    const query = new URLSearchParams({ q: `trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet' and (appProperties has { key='sheetInvoice' and value='${WORKBOOK_VERSION}' } or appProperties has { key='nlsInvoice' and value='nls-invoice-v1' })`, fields: 'files(id,name),nextPageToken', pageSize: '100' });
-    const files = [];
-    let page;
-    do {
-      page = await this.request(`${DRIVE}?${query}`);
-      files.push(...(page.files || []));
-      if (page.nextPageToken) query.set('pageToken', page.nextPageToken);
-    } while (page.nextPageToken);
-    return files;
-  }
+export class InvoiceSheets extends GoogleSheets {
+  static messages = {
+    expired: 'Your Google connection expired. Connect Google again; your draft is still in this tab.',
+    rejected: 'Your Google connection expired. Connect Google again.',
+    network: 'Google could not be reached. Your draft is still here. Check your connection and try again.',
+    busy: 'Google is busy. Wait a moment, then try saving again.',
+    failed: 'Google could not finish this action. Your draft is still here. Please try again.',
+    published: 'This Sheet is published to the web. Stop publishing it in Google Sheets before using it for customer records.',
+  };
+  list() { return this.marked({ sheetInvoice: WORKBOOK_VERSION, nlsInvoice: 'nls-invoice-v1' }); }
   async load(id) {
     await this.privateFile(id);
     const metadata = await this.request(`${SHEETS}/${id}?fields=spreadsheetId,properties(title),sheets(properties(sheetId,title,gridProperties(rowCount)))`);

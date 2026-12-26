@@ -28,7 +28,7 @@ Sheet B started with empty item/cost/history lists and zero P&L. Its records wer
 - Create Sheet B from the shared chooser: no A items, job costs or revenue appear in the empty book.
 - Save and confirm B's distinct job. Inspect both real Google Sheets ledgers: A retains its original records; B contains only B records; the B labour entry points to B's own job ID.
 - Open a fresh browser tab with no tab-scoped Google session. The cached B report remains associated with B, shows a warning, and cannot create/update business records. Reconnect from the top while P&L is selected: B's live data returns without switching views or changing totals.
-- Switch B → A → B → A through **Manage connection → Change Sheet → Use Sheet**. Check item lists, stock, cost lists, job links and P&L after each selection. Opening a job-cost editor offers only jobs from the selected book. Switching books closes the previous book's editor.
+- Switch B → A → B → A through **your Sheet's name → Change Sheet → Use this Sheet**. Check item lists, stock, cost lists, job links and P&L after each selection. Opening a job-cost editor offers only jobs from the selected book. Switching books closes the previous book's editor.
 - Repeat a fresh-tab reconnect for A, then refresh and reload the final A report. Both QA workbooks remain separate.
 
 ## Fixes from this run

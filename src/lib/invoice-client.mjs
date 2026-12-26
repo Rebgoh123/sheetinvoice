@@ -3,6 +3,7 @@ import {
   formatMoney, displayDate, validateInvoice, invoiceSummary, whatsappUrl, invoiceFilename, priceInCents,
   continueInvoiceNumber, isRandomNumber, invoiceNumberStartError, sellerHeaderLines, singaporeDate,
 } from "./invoice.mjs";
+import { sheetMenu, showSheetChoices } from 'sheet-connect';
 import { InvoiceSheets, DESIGN_TAB } from './invoice-sheets.mjs';
 import { normalizeDesign } from './invoice-design.mjs';
 import { prepareSignatureImage } from './invoice-signature.mjs';
@@ -915,19 +916,19 @@ function resetWorkingData() {
 function disconnectGoogle() {
   connectionEpoch++; clearTimeout(expiryTimer); sheets?.disconnect(); sheets = null; workbook = null; googleBusy = false; restoringSession = false;
   clearGoogleSession(); $('google-session-status').hidden = true;
-  $('sheet-setup').hidden = true; $('sheet-connected').hidden = true;
-  $('open-sheet').removeAttribute('href'); $('connected-sheet-name').textContent = ''; $('business-save-status').textContent = '';
+  $('sheet-setup').hidden = true; $('business-save-status').textContent = '';
 }
 function disconnectAndClear(broadcast = true) {
   disconnectGoogle(); googleUser = null;
   const businessCleared = clearBusinessBooks();
   const cleared = forgetDevice(undefined, broadcast) && businessCleared; forgetMarker = stored(FORGET_KEY); resetWorkingData();
-  $('existing-sheet').replaceChildren(new Option('Choose a workbook', ''));
+  $('existing-sheet').replaceChildren($('existing-sheet').options[0]);
   $('google-error').hidden = true; $('google-status').textContent = 'Disconnected. Remembered data has been cleared from this device. Your Sheet is unchanged.';
   renderCloudRecords(); persist();
   if (!cleared) $('device-storage-status').textContent = 'This browser could not clear remembered data. Clear this site’s storage in your browser settings.';
 }
 
+const menu = sheetMenu();
 function updateCloudControls() {
   const cloudBusy = googleBusy || generating || businessBusy, draftBusy = (googleBusy && !!sheets) || generating || businessBusy;
   const exportBusy = cloudBusy || sharing, imageBusy = cloudBusy || signatureBusy;
@@ -936,15 +937,14 @@ function updateCloudControls() {
   $('connect-google').hidden = !!sheets;
   $('disconnect-google').disabled = (!sheets && !googleUser) || cloudBusy;
   $('invoice-number-per-customer').disabled = !workbook || cloudBusy;
-  $('change-sheet').disabled = !workbook || cloudBusy;
   const connectLabel = restoringSession ? 'Restoring Sheet…' : googleBusy ? 'Connecting…' : recordWorkbookId ? 'Reconnect' : 'Connect Google Sheet';
   $('connect-google').textContent = connectLabel;
-  $('refresh-sheet').hidden = !workbook;
-  $('refresh-sheet').querySelector('span').textContent = googleBusy ? 'Working…' : 'Refresh records';
-  $('sheet-connection-toggle').textContent = workbook ? 'Manage connection' : sheets && !googleBusy ? 'Choose a Sheet' : 'Connection details';
-  $('change-sheet').hidden = !workbook;
+  // Once a Sheet is open, its name in the header is the menu for it, and the bar for connecting goes away.
+  menu.update({ shown: !!workbook || restoringSession, sheet: workbook, account: googleUser?.email || '', busy: cloudBusy });
+  $('sheet-connector').hidden = !!workbook || restoringSession;
+  $('sheet-connection-toggle').textContent = sheets && !googleBusy ? 'Choose a Sheet' : 'Connection details';
   $('disconnect-google').hidden = !sheets && !googleUser;
-  for (const id of ['create-sheet', 'refresh-sheet', 'save-business-defaults', 'setup-design', 'apply-design']) $(id).disabled = cloudBusy;
+  for (const id of ['create-sheet', 'save-business-defaults', 'setup-design', 'apply-design']) $(id).disabled = cloudBusy;
   $('save-business-defaults').disabled ||= signatureBusy;
   for (const id of ['upload-signature', 'remove-signature']) $(id).disabled = imageBusy;
   for (const button of document.querySelectorAll('[data-message-field]')) button.disabled = cloudBusy;
@@ -1210,9 +1210,7 @@ function useWorkbook(next, { businessOnly = false, render = true } = {}) {
     invoice.design = normalizeDesign(next.design); revision++; recordRevision = crypto.randomUUID(); discardExport();
   }
   applyNumbering(next);
-  $('sheet-setup').hidden = true; $('sheet-connected').hidden = false;
-  $('connected-sheet-name').textContent = next.name;
-  $('open-sheet').href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(next.id)}/edit`;
+  $('sheet-setup').hidden = true;
   $('google-status').textContent = googleUser.email;
   if (render) renderCloudRecords();
   else updateCloudControls();
@@ -1227,13 +1225,8 @@ async function showSheetSetup() {
   const active = sheets, epoch = connectionEpoch;
   const files = await active.list();
   if (epoch !== connectionEpoch) return;
-  $('existing-sheet').replaceChildren(new Option('Choose a workbook', ''));
-  for (const file of files) $('existing-sheet').add(new Option(file.name, file.id));
-  $('known-sheet-options').hidden = !files.length;
-  $('new-sheet-options').open = false;
-  $('sheet-setup').hidden = false;
+  showSheetChoices({ files, account: googleUser.email });
   setSheetConnectionOpen(true);
-  $('google-status').textContent = `${googleUser.email} · Select your existing invoice Sheet, or create one if you’re starting fresh.`;
 }
 async function connected(token, restoring = false, interactive = false) {
   if (loginEpoch !== connectionEpoch) return;
@@ -1251,8 +1244,7 @@ async function connected(token, restoring = false, interactive = false) {
       $('google-status').textContent = 'Connect your Google Sheet again to confirm the account. Your draft is still here.'; return;
     }
     if (cacheAccountId && cacheAccountId !== nextUser.id) {
-      $('sheet-connected').hidden = true; $('sheet-setup').hidden = true;
-      $('open-sheet').removeAttribute('href'); $('connected-sheet-name').textContent = '';
+      $('sheet-setup').hidden = true;
       if (!window.confirm('This is a different Google account. Clear remembered drafts, defaults and all device business books, then switch accounts? Export a business backup first if needed. Saved Sheets are unchanged.')) {
         disconnectGoogle(); googleUser = null; renderCloudRecords();
         $('google-status').textContent = 'Account switch cancelled. Your remembered draft is still on this device.'; return;
@@ -1314,8 +1306,10 @@ $('disconnect-google').addEventListener('click', () => {
 });
 $('create-sheet-form').addEventListener('submit', event => { event.preventDefault(); cloudAction(async () => {
   readForm(); readBusinessForm(); const active = sheets, epoch = connectionEpoch;
-  $('google-status').textContent = 'Creating your private invoice Sheet…';
-  const next = await active.create($('sheet-name').value, business, numberStart, numberPerCustomer);
+  $('sheet-setup-status').textContent = 'Creating your Sheet…';
+  let next;
+  try { next = await active.create($('sheet-name').value, business, numberStart, numberPerCustomer); }
+  finally { $('sheet-setup-status').textContent = `Signed in as ${googleUser?.email}`; }
   if (epoch === connectionEpoch) { finishSheetConnection(next); $('business-save-status').textContent = business.name.trim() ? '' : 'Add your business name, then start invoicing.'; }
 }); });
 $('existing-sheet').addEventListener('change', updateCloudControls);
@@ -1347,7 +1341,7 @@ $('apply-design').addEventListener('click', () => {
 });
 $('change-sheet').addEventListener('click', () => cloudAction(async () => {
   if ((dirty || profileDirty) && !window.confirm('Change Sheet and discard this unsaved draft?')) return;
-  workbook = null; saveDevice(null); resetWorkingData(); renderCloudRecords(); persist(); $('sheet-connected').hidden = true;
+  workbook = null; saveDevice(null); resetWorkingData(); renderCloudRecords(); persist();
   await showSheetSetup();
 }));
 $('saved-customer').addEventListener('change', () => {

@@ -1,38 +1,14 @@
 ---
-import Icon from './InvoiceIcon.astro';
+import SheetConnection from 'sheet-connect/SheetConnection.astro';
 ---
-<section class="iv-sheet-connector" aria-label="Google Sheet connection">
-  <div class="iv-sheet-bar">
-    <div class="iv-sheet-state">
-      <Icon name="sheet" />
-      <div class="iv-sheet-copy">
-        <span id="connection-status" class="iv-connection" role="status"><span aria-hidden="true"></span><span id="connection-label">Not connected</span></span>
-        <p id="connection-summary">Device only · Connect to keep records in your Google Sheet.</p>
-      </div>
-    </div>
-    <div class="iv-sheet-actions">
-      <button id="connect-google" class="iv-button iv-primary" type="button" disabled>Connect Google Sheet</button>
-      <button id="refresh-sheet" class="iv-text-button" type="button" hidden><Icon name="reset" /><span>Refresh records</span></button>
-      <button id="sheet-connection-toggle" class="iv-text-button" type="button" aria-expanded="false" aria-controls="sheet-connection-panel">Connection details</button>
-    </div>
-  </div>
-  <p id="business-record-warning" class="notice" role="status" hidden></p>
-  <div id="sheet-connection-panel" class="iv-sheet-details" hidden>
-    <h2 id="google-heading">Manage Google Sheet</h2>
-    <p id="google-status" class="field-help" role="status">Connect your Google Sheet to keep customers, invoices and business details together.</p>
-    <p id="google-session-status" class="field-help" role="status" hidden>This browser could not remember the Google connection for this tab. Refreshing may require reconnecting.</p>
-    <p class="field-help">Connected records stay in your Sheet. Drafts and business books also have readable copies on this device. <a class="privacy-link" href={`${import.meta.env.BASE_URL}privacy/`} target="_blank" rel="noopener noreferrer" aria-label="Privacy & data (opens in a new tab)">Privacy &amp; data</a></p>
-    <div id="sheet-setup" hidden>
-      <div id="existing-sheet-options" class="iv-sheet-choice">
-        <h3>Select your Sheet</h3>
-        <div id="known-sheet-options" class="sheet-existing" hidden><div><label for="existing-sheet">Your invoice Sheets</label><select id="existing-sheet"><option value="">Choose a workbook</option></select></div><button id="use-existing-sheet" class="iv-button iv-primary" type="button" disabled>Use Sheet</button></div>
-        <button id="choose-sheet" class="iv-button" type="button" disabled>Choose from Google Drive</button>
-        <p class="field-help">Choose an existing SheetInvoice workbook. Its General access must be Restricted.</p>
-      </div>
-      <details id="new-sheet-options" class="iv-notes"><summary>Starting fresh? Create a new Sheet</summary><form id="create-sheet-form" class="sheet-create"><div><label for="sheet-name">New Sheet name</label><input id="sheet-name" value="My invoices" required maxlength="100" /></div><button id="create-sheet" class="iv-button" type="submit">Create private Sheet</button></form></details>
-    </div>
-    <div id="sheet-connected" hidden><div class="iv-sheet-name"><Icon name="sheet" /><div><strong id="connected-sheet-name"></strong><a id="open-sheet" target="_blank" rel="noopener noreferrer">Open Google Sheet<Icon name="external" /></a></div><span class="iv-small-badge iv-badge-paid">Private</span></div></div>
-    <p class="field-help" data-business-mode role="status"></p>
-    <div class="sheet-actions"><button id="change-sheet" class="iv-text-button" type="button" disabled>Change Sheet</button><button id="disconnect-google" class="iv-text-button iv-danger-text" type="button" disabled>Disconnect</button></div>
-  </div>
-</section>
+<SheetConnection
+  prefix="iv"
+  summary="Device only · Connect to keep records in your Google Sheet."
+  status="Connect your Google Sheet to keep customers, invoices and business details together."
+  storage="Connected records stay in your Sheet. Drafts and business books also have readable copies on this device."
+  question="Where should we keep your invoices?"
+  newName="My invoices"
+>
+  <p class="field-help" data-business-mode role="status"></p>
+</SheetConnection>
+<p id="business-record-warning" class="notice" role="status" hidden></p>
