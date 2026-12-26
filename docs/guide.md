@@ -4,7 +4,7 @@
 
 ## Get started
 
-1. Use **Connect Google Sheet** at the top, then select an existing SheetInvoice workbook or create a private one. Other spreadsheet layouts are not supported.
+1. Use **Connect Google Sheet** at the top, then choose **Create a private Sheet** or pick an existing SheetInvoice workbook. Other spreadsheet layouts are not supported.
 2. Add your **Business details** and choose **Save & start invoicing**.
 3. Enter a customer and items, optionally choose **Add discount** below an item to enter a fixed **Discount (SGD)**, then **Save to Sheet** or **Save & preview PDF/JPG**. Each discount is deducted once from that line’s quantity × unit price and cannot exceed that line’s amount. Saved invoices, exports and confirmed P&L revenue use the discounted total. New invoices are unpaid. Use **Past transactions** to preview, edit, mark paid or delete saved records. **Total paid** there shows the amount paid overall, per month and per customer; choose a customer to see only their payments. Months follow each invoice’s **Paid on** date, which defaults to today when you mark it paid; edit the invoice to change it. Older paid invoices without one use the date they were marked paid, or the invoice date if they were first saved as paid.
 
@@ -12,11 +12,11 @@ You can also **Preview PDF/JPG** without connecting Google. **Draft saved on thi
 
 The preview groups the filename, payment status, PDF/JPG selector and labelled Share/Download actions. Sharing uses your device's available share options; downloading works without file sharing support. Open the WhatsApp section to send a message and attach the downloaded invoice file. Longer invoices produce one PDF or separate JPG pages. Enlarge the preview to read it, or open **Invoice details as text**.
 
-The shared Google Sheet bar stays above every tab. It shows the active workbook and provides **Refresh records** and **Manage connection** for opening, changing or disconnecting the Sheet. Cached records name their Sheet before reconnecting. Items, stock, job costs and P&L belong to the selected workbook. Your draft and invoice save statuses remain beside the invoice.
+Once connected, your Sheet's name stays at the top right of every tab. Choose it to open the Sheet, **Refresh records**, **Change Sheet** or **Disconnect**. Cached records name their Sheet before reconnecting. Items, stock, job costs and P&L belong to the selected workbook. Your draft and invoice save statuses remain beside the invoice.
 
 Your draft is remembered on this device. When Google access expires, **Reconnect** reloads the same Sheet without repeating setup. Refresh restores a valid connection; browser-only access lasts up to one hour, and Google may require sign-in again.
 
-**Reset** starts a fresh draft with Undo. **Close** cancels unsaved transaction edits. **Change Sheet** and **Disconnect** are under **Manage connection** in the top bar. **Clear this device’s data** is at the bottom of Settings.
+**Reset** starts a fresh draft with Undo. **Close** cancels unsaved transaction edits. **Clear this device’s data** is at the bottom of Settings.
 
 ## Services, products, costs and P&L (first version)
 
