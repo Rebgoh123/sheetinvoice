@@ -940,7 +940,9 @@ function updateCloudControls() {
   const connectLabel = restoringSession ? 'Restoring Sheet…' : googleBusy ? 'Connecting…' : recordWorkbookId ? 'Reconnect' : 'Connect Google Sheet';
   $('connect-google').textContent = connectLabel;
   // Once a Sheet is open, its name in the header is the menu for it, and the bar for connecting goes away.
-  menu.update({ shown: !!workbook || restoringSession, sheet: workbook, account: googleUser?.email || '', busy: cloudBusy });
+  // Signed in with no Sheet yet: the menu shows the account instead.
+  const opening = restoringSession || (googleBusy && !!recordWorkbookId), signedIn = !!sheets && !!googleUser && !workbook && !opening;
+  menu.update({ shown: !!workbook || restoringSession || signedIn, sheet: workbook, account: googleUser?.email || '', choosing: signedIn, busy: cloudBusy });
   $('sheet-connector').hidden = !!workbook || restoringSession;
   $('sheet-connection-toggle').textContent = sheets && !googleBusy ? 'Choose a Sheet' : 'Connection details';
   $('disconnect-google').hidden = !sheets && !googleUser;
@@ -1225,7 +1227,7 @@ async function showSheetSetup() {
   const active = sheets, epoch = connectionEpoch;
   const files = await active.list();
   if (epoch !== connectionEpoch) return;
-  showSheetChoices({ files, account: googleUser.email });
+  showSheetChoices({ files });
   setSheetConnectionOpen(true);
 }
 async function connected(token, restoring = false, interactive = false) {
@@ -1306,7 +1308,7 @@ $('create-sheet-form').addEventListener('submit', event => { event.preventDefaul
   $('sheet-setup-status').textContent = 'Creating your Sheet…';
   let next;
   try { next = await active.create($('sheet-name').value, business, numberStart, numberPerCustomer); }
-  finally { $('sheet-setup-status').textContent = `Signed in as ${googleUser?.email}`; }
+  finally { $('sheet-setup-status').textContent = ''; }
   if (epoch === connectionEpoch) { finishSheetConnection(next); $('business-save-status').textContent = business.name.trim() ? '' : 'Add your business name, then start invoicing.'; }
 }); });
 $('existing-sheet').addEventListener('change', updateCloudControls);
